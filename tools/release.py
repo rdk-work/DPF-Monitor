@@ -1,3 +1,4 @@
+# Przygotowanie obrazów APP i FULL oraz sum SHA-256 dla Waveshare.
 """Assemble the exact PlatformIO upload layout without opening a serial port."""
 from pathlib import Path
 import hashlib
