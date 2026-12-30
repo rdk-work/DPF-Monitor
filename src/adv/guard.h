@@ -1,3 +1,4 @@
+// Kontrola nagłówka i identyfikatora obrazu przed aktualizacją.
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
