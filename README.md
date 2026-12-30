@@ -1,44 +1,40 @@
 # DPF Monitor • 2.0 TDI CFFB
 
-Mały ekran do auta, który pomaga zauważyć wypalanie DPF przed zgaszeniem silnika. Po włączeniu sam łączy się z adapterem OBD2. Działa bez telefonu.
+A small dashboard display that helps you spot diesel particulate filter (DPF) regeneration before you switch off the engine. It connects to your OBD2 adapter automatically and works without a phone.
 
-Na ekranie zobaczysz, ile sadzy jest w filtrze, jaką temperaturę mają spaliny i ile kilometrów minęło od ostatniego wypalania.
+See the soot load, exhaust temperature and distance since the last regeneration at a glance.
 
-| Start | 🟢 Normalna praca | 🟠 Blisko progu | 🔴 Rozgrzewanie lub wypalanie |
+| Startup | 🟢 Normal operation | 🟠 Near threshold | 🔴 Warming up or regenerating |
 |:---:|:---:|:---:|:---:|
-| [![Start 0.17 TEST](docs/ws-start.png)](docs/ws-start.png) | [![Normalna praca, 32%](docs/ws-normal.png)](docs/ws-normal.png) | [![Blisko progu, 92%](docs/ws-near.png)](docs/ws-near.png) | [![Wypalanie, 98%](docs/ws-burn.png)](docs/ws-burn.png) |
+| [![Startup](docs/ws-start.png)](docs/ws-start.png) | [![Normal operation, 32%](docs/ws-normal.png)](docs/ws-normal.png) | [![Near threshold, 92%](docs/ws-near.png)](docs/ws-near.png) | [![Regeneration, 98%](docs/ws-burn.png)](docs/ws-burn.png) |
 
-*Przykładowe odczyty. Projekt jest w fazie testów, więc monitor może się pomylić przy wykrywaniu wypalania.*
+**Still in testing.** The monitor only reads engine data. It estimates when regeneration is happening and can get it wrong. The screenshots show simulated readings. The device menus are in Polish.
 
-## W jakich autach może działać?
+## Will it work in my car?
 
-**Testuję monitor w Volkswagenie Passacie B7 z 2012 roku, 2.0 TDI 140 KM (CFFB).**
+I’m testing it in a **2012 Volkswagen Passat B7, 2.0 TDI 140 PS (CFFB)**.
 
 <p align="center">
-  <img src="docs/passat-b7-dpf.jpg" width="360" alt="DPF Monitor w Passacie B7 podczas testów. Normalna praca, 28% i 132°C.">
+  <img src="docs/passat-b7-dpf.jpg" width="360" alt="DPF Monitor in the test Passat B7 showing normal operation at 28% and 132°C">
 </p>
 
-Jeśli masz ten sam silnik **CFFB**, monitor może działać także u Ciebie. Ten silnik montowano m.in. w takich autach jak VW Golf VI, Tiguan I, Passat CC, Sharan II, Audi A3 8P, Audi Q3 8U, Škoda Superb II i SEAT Alhambra II. [Lista modeli z CFFB](https://pohl-motoren.de/en/engines/cffb/)
+The same [CFFB engine](https://pohl-motoren.de/en/engines/cffb/) came in some versions of the VW Golf VI, Tiguan I, Passat CC, Sharan II, Audi A3 8P, Audi Q3 8U, Škoda Superb II and SEAT Alhambra II. I haven’t tested these cars. Check your engine code and ECU software version.
 
-W tych autach jeszcze go nie testowałem. Sprawdź kod silnika, bo samo „2.0 TDI” nie wystarczy. Odczyty zależą też od wersji sterownika.
-
-**Inne silniki do sprawdzenia**
-
-W aplikacji VAG DPF te silniki należą do jednej grupy.
+The VAG DPF app groups these engines together. So far, I’ve only tested this monitor on **CFFB**.
 
 **CFFB · CFGC · CJCA · CJCB · CJCC · CJCD · CSHA · CLAB · CGLC · CGLB · CFGB · CAAC · CAAB**
 
-Z tej grupy nasz monitor był testowany tylko na **CFFB**. Jeśli sprawdzisz go na innym silniku, daj znać w [Issues](https://github.com/rdk-work/DPF-Monitor/issues), jakie masz auto, rocznik, kod silnika i które odczyty działają.
+If you try another engine, please [share your results](https://github.com/rdk-work/DPF-Monitor/issues). Include the car model, year, engine code and which readings worked.
 
-## Sprzęt użyty w projekcie
+## Hardware
 
-| Ekran dotykowy 2″ | Adapter OBD2 |
+| 2″ touchscreen | OBD2 adapter |
 |:---:|:---:|
-| [<img src="https://www.waveshare.com/media/catalog/product/cache/1/image/560x560/9df78eab33525d08d6e5fb8d27136e95/e/s/esp32-s3-touch-lcd-2-1.jpg" width="220" alt="Ekran Waveshare 29667">](https://www.waveshare.com/esp32-s3-touch-lcd-2.htm) | [<img src="https://vgatemall.com/u_file/fileUpload/2022-11/08/202211081824.jpg" width="220" alt="Adapter Vgate iCar Pro BLE 4.0">](https://vgatemall.com/products-detail/i-9?products=9) |
+| [<img src="https://www.waveshare.com/media/catalog/product/cache/1/image/560x560/9df78eab33525d08d6e5fb8d27136e95/e/s/esp32-s3-touch-lcd-2-1.jpg" width="220" alt="Waveshare 29667 touchscreen">](https://www.waveshare.com/esp32-s3-touch-lcd-2.htm) | [<img src="https://vgatemall.com/u_file/fileUpload/2022-11/08/202211081824.jpg" width="220" alt="Vgate iCar Pro BLE 4.0 adapter">](https://vgatemall.com/products-detail/i-9?products=9) |
 | [Waveshare ESP32-S3-Touch-LCD-2 (29667)](https://www.waveshare.com/esp32-s3-touch-lcd-2.htm) | [Vgate iCar Pro Bluetooth 4.0 (BLE)](https://vgatemall.com/products-detail/i-9?products=9) |
 
-*Zdjęcia producentów. Kliknij zdjęcie, żeby zobaczyć dany model.*
+*Photos from Waveshare and Vgate. Click a photo to open the product page.*
 
-Logi są domyślnie wyłączone. Możesz je włączyć przez Wi-Fi, jeśli chcesz pomóc mi dopracować aplikację.
+CSV logging is off by default. If you’d like to help me improve regeneration detection, you can turn it on in the Wi-Fi dashboard. Logs stay on your microSD card unless you share them.
 
-[**Pobierz v0.17**](https://github.com/rdk-work/DPF-Monitor/releases/tag/v0.17) · [Jak wgrać i używać](docs/Waveshare-0.17.md) · [Źródła](SOURCES.md)
+[**Download v0.17**](https://github.com/rdk-work/DPF-Monitor/releases/tag/v0.17) · [Quick start](docs/README.md) · [Full guide in Polish](docs/Waveshare-0.17.md) · [Sources](SOURCES.md)
