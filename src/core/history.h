@@ -1,3 +1,4 @@
+// Rejestr zdarzeń i statystyki pełnych cykli.
 #pragma once
 #include "monitor.h"
 namespace dpf {
