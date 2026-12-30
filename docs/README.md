@@ -6,4 +6,4 @@
 |---|---|---|---|
 | ![Start](ws-start.png) | ![Normalna praca](ws-normal.png) | ![Blisko progu](ws-near.png) | ![Wypalanie](ws-burn.png) |
 
-Zrzuty pokazują przykładowe odczyty z symulacji.
+Zrzuty pokazują przykładowe odczyty z symulacji. [Rozgrzewanie](ws-warm.png) i [stan zapisu CSV](ws-log.png) można obejrzeć osobno.
