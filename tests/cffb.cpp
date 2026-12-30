@@ -1,3 +1,4 @@
+// Sprawdzanie dekodowania masy sadzy i odmów sterownika.
 // Synthetic test frames for the CFFB decoder.
 #include "core/elm.h"
 #include <cassert>
