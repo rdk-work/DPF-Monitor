@@ -1,3 +1,4 @@
+// Przygotowanie tablic znaków dla ekranu.
 // Windows, DejaVu Sans Condensed 2.37. The generated data is included in src.
 using System;
 using System.IO;
