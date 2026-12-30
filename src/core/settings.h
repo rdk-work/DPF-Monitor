@@ -1,3 +1,4 @@
+// Domyślne progi i sprawdzanie zakresów ustawień.
 #pragma once
 #include <stdint.h>
 namespace dpf {
