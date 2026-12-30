@@ -7,9 +7,13 @@
 
 Monitor pokazuje masę sadzy, temperatury spalin, różnicę ciśnień oraz dystans od ostatniej regeneracji. Profil jest rozwijany dla silnika 2.0 TDI CFFB. Zgodność z innymi sterownikami wymaga osobnych testów.
 
-| Start | Jazda | Alarm |
+## Ekrany monitora
+
+| Ekran startowy | 🟢 Przed wypalaniem | 🔴 W trakcie wypalania |
 |:---:|:---:|:---:|
-| ![Start](docs/ws-start.png) | ![Jazda](docs/ws-normal.png) | ![Alarm](docs/ws-burn.png) |
+| [![Start DPF Monitor 0.16 TEST](docs/ws-start.png)](docs/ws-start.png) | [![Normalna praca, 32%, 285°C](docs/ws-normal.png)](docs/ws-normal.png) | [![Wypalanie aktywne, 68%, 615°C](docs/ws-burn.png)](docs/ws-burn.png) |
+
+Zrzuty z testów interfejsu v0.16 na ekranie 240 × 320 px. Wartości są przykładowe. Kliknij obraz, aby otworzyć go osobno.
 
 ### Sprzęt i instalacja
 
