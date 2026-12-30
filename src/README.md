@@ -1,8 +1,8 @@
 # DPF Monitor v0.17
 
-- [main.cpp](main.cpp) uruchamia monitor na Waveshare i obsługuje zapis CSV.
-- [core](core) zawiera dekodery odpowiedzi, harmonogram odczytów i historię regeneracji.
-- [ble](ble) odpowiada za połączenie z adapterem OBD2.
-- [s3](s3) obsługuje ekran, dotyk i panel Wi-Fi.
+- [main.cpp](main.cpp) starts the Waveshare monitor and handles optional CSV logging.
+- [core](core) schedules queries, decodes responses and tracks regeneration history.
+- [ble](ble) connects to the OBD2 adapter.
+- [s3](s3) handles the touchscreen and Wi-Fi dashboard.
 
-Aby zbudować program, uruchom w głównym katalogu projektu `pio run -e waveshare_s3_2`.
+Run `pio run -e waveshare_s3_2` from the project root to build the firmware.
