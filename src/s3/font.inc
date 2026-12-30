@@ -1,3 +1,4 @@
+// Tablice znaków dla tekstu interfejsu.
 // Generated using tools/Font.cs, see licenses/DejaVu.txt
 constexpr Glyph g14[] = {
 {32,0,4,0,0,0,0},

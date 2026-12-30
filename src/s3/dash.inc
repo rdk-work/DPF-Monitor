@@ -1,3 +1,4 @@
+// Dodatkowe rozmiary znaków dla ekranu głównego.
 // Generated using tools/Font.cs, see licenses/DejaVu.txt
 constexpr Glyph g11[] = {
 {32,0,4,0,0,0,0},
