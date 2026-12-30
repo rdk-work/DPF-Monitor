@@ -1,3 +1,4 @@
+// Główna pętla Waveshare koordynuje ekran, pomiary i opcjonalny zapis na kartę.
 #include <initializer_list>
 #include <Arduino.h>
 #include <SD.h>
