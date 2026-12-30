@@ -1,4 +1,4 @@
-// Wymiana poleceń, odczytów i wierszy CSV z zadaniem BLE.
+// Exchange commands, readings and CSV rows with the BLE task.
 #pragma once
 #include "core/session.h"
 
