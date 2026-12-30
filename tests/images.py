@@ -1,3 +1,4 @@
+# Weryfikacja układu flash i sum kontrolnych obrazów.
 """Check the released files against the actual PlatformIO build."""
 from pathlib import Path
 import hashlib

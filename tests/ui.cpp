@@ -1,3 +1,4 @@
+// Sprawdzanie widoków i gestów na ekranie 240 × 320.
 // Synthetic 240x320 framebuffer and touch events. No hardware required.
 #include "s3/screen.h"
 #include <stdio.h>
