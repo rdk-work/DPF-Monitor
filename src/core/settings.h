@@ -1,4 +1,4 @@
-// Domyślne progi i sprawdzanie zakresów ustawień.
+// Set default thresholds and validate user settings.
 #pragma once
 #include <stdint.h>
 namespace dpf {
