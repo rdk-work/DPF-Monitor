@@ -1,3 +1,4 @@
+// Testy sygnałów regeneracji i odtwarzanie przebiegu jazdy.
 // Synthetic transport outcomes. Optional replay of local CSVs is separate.
 #include "core/session.h"
 #include "core/history.h"

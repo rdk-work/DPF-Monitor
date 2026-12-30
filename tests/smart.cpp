@@ -1,3 +1,4 @@
+// Symulacja tempa zapytań i częstotliwości zapisu CSV.
 #include "core/logbook.h"
 #include "s3/guard.h"
 #include <cassert>
