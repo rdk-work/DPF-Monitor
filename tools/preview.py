@@ -1,4 +1,4 @@
-# Tworzenie podglądu z klatek zapisanych przez symulator.
+# Build a preview from simulated display frames.
 from pathlib import Path
 from struct import pack
 import zlib
