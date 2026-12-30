@@ -1,4 +1,3 @@
-
 Apache Mynewt NimBLE
 Copyright 2015-2020 The Apache Software Foundation
 Modifications Copyright 2017-2020 Espressif Systems (Shanghai) CO., LTD.
