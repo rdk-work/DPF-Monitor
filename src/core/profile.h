@@ -1,4 +1,4 @@
-// Lista obsługiwanych zapytań i przeliczniki wartości.
+// Define supported queries and conversion factors.
 #pragma once
 #include <stdint.h>
 #include <stddef.h>
