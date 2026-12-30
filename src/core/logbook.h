@@ -1,3 +1,4 @@
+// Format próbek CSV i odstępy między zapisami.
 #pragma once
 #include "monitor.h"
 #include <stdio.h>
