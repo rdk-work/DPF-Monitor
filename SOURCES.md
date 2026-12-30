@@ -1,4 +1,6 @@
-# Źródła i granice wniosków
+# Źródła i materiały
+
+Poniżej znajdziesz dokumentację sprzętu, źródła kodów diagnostycznych i informacje o tym, które odczyty wymagają jeszcze sprawdzenia.
 
 ## Sprzęt
 
