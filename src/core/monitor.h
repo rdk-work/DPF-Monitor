@@ -1,3 +1,4 @@
+// Stan pomiarów, ich aktualność i obsługa alarmów.
 #pragma once
 #include "elm.h"
 #include "settings.h"

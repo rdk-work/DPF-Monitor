@@ -1,3 +1,4 @@
+// Kolejność odczytów i rozpoznawanie faz regeneracji.
 #include "monitor.h"
 
 namespace dpf {
