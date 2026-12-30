@@ -1,3 +1,4 @@
+// Testy nawigacji klawiaturą i rysowania ekranów.
 // Synthetic Cardputer ADV events, frames and display. No device I/O.
 #include "adv/ui.h"
 #include <stdio.h>

@@ -1,3 +1,4 @@
+# Sprawdzanie obrazu aplikacji ADV.
 """Check the ADV app and ensure the S3 touch and ADV builds stay separate."""
 from pathlib import Path
 import hashlib
