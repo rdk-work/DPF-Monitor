@@ -1,3 +1,4 @@
+// Rysowanie widoków i interpretacja gestów.
 #include "screen.h"
 #include <stdlib.h>
 #include <initializer_list>

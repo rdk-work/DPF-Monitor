@@ -1,3 +1,4 @@
+// Stan ekranu i nawigacji dotykowej.
 #pragma once
 #include "core/session.h"
 #include "core/history.h"
