@@ -1,3 +1,4 @@
+// Wyniki odczytu i stany komunikacji z adapterem.
 #pragma once
 #include "profile.h"
 

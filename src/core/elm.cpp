@@ -1,3 +1,4 @@
+// Składanie ramek i dekodowanie odpowiedzi adaptera.
 #include "elm.h"
 #include <string.h>
 
