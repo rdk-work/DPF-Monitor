@@ -1,4 +1,4 @@
-// Wyprowadzenia płytki i interfejs sprzętowy.
+// Define board pins and hardware interfaces.
 #pragma once
 #include <stdint.h>
 
