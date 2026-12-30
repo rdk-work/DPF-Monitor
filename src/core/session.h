@@ -1,4 +1,4 @@
-// Stan połączenia i prezentacja wyników odczytu.
+// Track the connection and format readings.
 #pragma once
 #include "monitor.h"
 #include <stdio.h>
