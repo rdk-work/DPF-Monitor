@@ -1,4 +1,4 @@
-// Sprawdzanie dekodowania masy sadzy i odmów sterownika.
+// Check soot readings and ECU refusals.
 // Synthetic test frames for the CFFB decoder.
 #include "core/elm.h"
 #include <cassert>

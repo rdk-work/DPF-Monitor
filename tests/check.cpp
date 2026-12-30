@@ -1,4 +1,4 @@
-// Testy ramek, pomiarów i stanów monitora.
+// Test frames, measurements and monitor states.
 // All frames, measurements, timings and names below are synthetic.
 #include "core/monitor.h"
 #include <cstdio>
