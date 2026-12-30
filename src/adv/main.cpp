@@ -1,3 +1,4 @@
+// Uruchomienie sprzętu i główna pętla wersji ADV.
 #include <Arduino.h>
 #include <Wire.h>
 #include <SPI.h>
