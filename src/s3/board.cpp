@@ -1,3 +1,4 @@
+// Inicjalizacja wyświetlacza i odczyt dotyku.
 #include "board.h"
 #include <Arduino.h>
 #include <initializer_list>

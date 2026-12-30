@@ -1,3 +1,4 @@
+// Wyprowadzenia płytki i interfejs sprzętowy.
 #pragma once
 #include <stdint.h>
 
