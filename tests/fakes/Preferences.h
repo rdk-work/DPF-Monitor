@@ -1,4 +1,4 @@
-// Zastępstwo pamięci ustawień na czas testów.
+// Provide in-memory settings for host tests.
 #pragma once
 #include "Arduino.h"
 inline std::vector<uint8_t> nvs;

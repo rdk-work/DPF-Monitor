@@ -1,4 +1,4 @@
-// Symulacja czasu i kolejek w testach na komputerze.
+// Simulate time and queues in host tests.
 #pragma once
 // Only visible in the host transport test. One deterministic worker, no threads.
 #include <stdint.h>
