@@ -1,4 +1,4 @@
-// Obsługa żądań HTTP i przesyłania aktualizacji.
+// Handle HTTP requests and firmware uploads.
 #pragma once
 #include <esp_ota_ops.h>
 #include <mbedtls/sha256.h>
