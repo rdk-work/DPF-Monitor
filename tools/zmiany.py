@@ -1,3 +1,4 @@
+# Porównywanie kolejnych wartości sygnałów.
 """Wypisz zmiany sygnałów testowych. Bez klasyfikowania regeneracji."""
 import csv
 import sys
