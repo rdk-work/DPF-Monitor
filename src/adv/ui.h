@@ -1,3 +1,4 @@
+// Stan widoków i obsługa klawiszy.
 #pragma once
 #include "core/session.h"
 #include "core/history.h"

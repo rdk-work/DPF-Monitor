@@ -1,3 +1,4 @@
+// Rysowanie ekranów i nawigacja klawiaturą.
 #include "ui.h"
 #include <string.h>
 
