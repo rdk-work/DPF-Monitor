@@ -1,3 +1,4 @@
+# Uruchamianie zestawu testów na komputerze.
 """Build the portable code on the host. No serial, network or target required."""
 import argparse
 import csv
