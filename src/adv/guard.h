@@ -1,4 +1,4 @@
-// Kontrola nagłówka i identyfikatora obrazu przed aktualizacją.
+// Check the firmware header and target before an update.
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
