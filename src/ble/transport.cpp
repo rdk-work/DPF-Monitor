@@ -1,3 +1,4 @@
+// Wyszukiwanie adaptera, sesja ELM i ponowne łączenie.
 #include "transport.h"
 #include <Arduino.h>
 #include <NimBLEDevice.h>

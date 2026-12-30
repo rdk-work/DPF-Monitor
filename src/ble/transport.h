@@ -1,3 +1,4 @@
+// Wymiana poleceń, odczytów i wierszy CSV z zadaniem BLE.
 #pragma once
 #include "core/session.h"
 
