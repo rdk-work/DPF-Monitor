@@ -1,4 +1,4 @@
-// Rejestr zdarzeń i statystyki pełnych cykli.
+// Record events and calculate statistics for complete cycles.
 #pragma once
 #include "monitor.h"
 namespace dpf {
