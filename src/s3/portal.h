@@ -1,4 +1,4 @@
-// Obsługa logów, ustawień i aktualizacji przez HTTP.
+// Serve logs, settings and updates over HTTP.
 #pragma once
 #include <esp_ota_ops.h>
 #include <mbedtls/sha256.h>

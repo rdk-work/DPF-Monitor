@@ -1,4 +1,4 @@
-// Interfejs przeglądarkowy panelu i wykresów.
+// Render the web dashboard and charts.
 #pragma once
 static const char site[] PROGMEM=R"DPF(<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DPF • CFFB</title><style>
