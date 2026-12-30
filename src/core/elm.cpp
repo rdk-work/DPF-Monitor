@@ -1,4 +1,4 @@
-// Składanie ramek i dekodowanie odpowiedzi adaptera.
+// Assemble frames and decode adapter responses.
 #include "elm.h"
 #include <string.h>
 

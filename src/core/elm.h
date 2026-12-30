@@ -1,4 +1,4 @@
-// Wyniki odczytu i stany komunikacji z adapterem.
+// Represent readings and adapter communication states.
 #pragma once
 #include "profile.h"
 
