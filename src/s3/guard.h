@@ -1,4 +1,4 @@
-// Weryfikacja nazw plików CSV i identyfikatora obrazu OTA.
+// Validate CSV filenames and OTA firmware identifiers.
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
