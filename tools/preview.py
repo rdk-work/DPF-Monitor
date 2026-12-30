@@ -1,3 +1,4 @@
+# Tworzenie podglądu z klatek zapisanych przez symulator.
 from pathlib import Path
 from struct import pack
 import zlib
