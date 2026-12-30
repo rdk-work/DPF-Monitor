@@ -14,6 +14,10 @@ Na ekranie zobaczysz, ile sadzy jest w filtrze, jaką temperaturę mają spaliny
 
 **Testuję monitor w Volkswagenie Passacie B7 z 2012 roku, 2.0 TDI 140 KM (CFFB).**
 
+<p align="center">
+  <img src="docs/passat-b7-dpf.jpg" width="360" alt="DPF Monitor w Passacie B7 podczas testów. Normalna praca, 28% i 132°C.">
+</p>
+
 Jeśli masz ten sam silnik **CFFB**, monitor może działać także u Ciebie. Ten silnik montowano m.in. w takich autach jak VW Golf VI, Tiguan I, Passat CC, Sharan II, Audi A3 8P, Audi Q3 8U, Škoda Superb II i SEAT Alhambra II. [Lista modeli z CFFB](https://pohl-motoren.de/en/engines/cffb/)
 
 W tych autach jeszcze go nie testowałem. Sprawdź kod silnika, bo samo „2.0 TDI” nie wystarczy. Odczyty zależą też od wersji sterownika.
@@ -25,8 +29,6 @@ W aplikacji VAG DPF w tej samej grupie są wymienione kody
 **CFFB · CFGC · CJCA · CJCB · CJCC · CJCD · CSHA · CLAB · CGLC · CGLB · CFGB · CAAC · CAAB**
 
 Z tej grupy nasz monitor był testowany tylko na **CFFB**. Jeśli sprawdzisz go na innym silniku, daj znać w [Issues](https://github.com/rdk-work/DPF-Monitor/issues), jakie masz auto, rocznik, kod silnika i które odczyty działają.
-
-**Poza tą grupą** w **Golfie VII 1.6 TDI CLHA** może działać odczyt obliczonej masy sadzy. [Użytkownik TDIClub](https://forums.tdiclub.com/index.php?threads/reading-soot-level-with-torque.464119/page-4#post-5561111) odczytał ją tym samym kodem, ale do popiołu użył innego. Pozostałe wskazania i alarmy wymagają sprawdzenia.
 
 ## Sprzęt użyty w projekcie
 
