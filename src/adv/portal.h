@@ -1,3 +1,4 @@
+// Obsługa żądań HTTP i przesyłania aktualizacji.
 #pragma once
 #include <esp_ota_ops.h>
 #include <mbedtls/sha256.h>
