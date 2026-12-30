@@ -24,7 +24,7 @@ W tych autach jeszcze go nie testowałem. Sprawdź kod silnika, bo samo „2.0 T
 
 **Inne silniki do sprawdzenia**
 
-W aplikacji VAG DPF w tej samej grupie są wymienione kody
+W aplikacji VAG DPF te silniki należą do jednej grupy.
 
 **CFFB · CFGC · CJCA · CJCB · CJCC · CJCD · CSHA · CLAB · CGLC · CGLB · CFGB · CAAC · CAAB**
 
