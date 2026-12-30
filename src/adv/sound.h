@@ -1,3 +1,4 @@
+// Obsługa dźwiękowych powiadomień monitora.
 #pragma once
 #include "core/monitor.h"
 #include <driver/i2s.h>
