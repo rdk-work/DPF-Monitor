@@ -1,4 +1,4 @@
-# Eksport obrazu aplikacji po kompilacji dla ADV.
+# Export the ADV application image.
 """Export only the ESP application image. Never merge flash or touch the board."""
 from pathlib import Path
 import hashlib
