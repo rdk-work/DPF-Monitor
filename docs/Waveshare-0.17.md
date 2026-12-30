@@ -1,3 +1,5 @@
+[English quick start](README.md)
+
 # DPF Monitor 0.17 • W FAZIE TESTÓW • Waveshare 29667 • Passat B7 CFFB
 
 [Zdjęcia i podgląd ekranów](README.md)
