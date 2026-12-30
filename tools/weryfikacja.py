@@ -1,4 +1,4 @@
-# Sprawdzanie zapisanych odpowiedzi sterownika.
+# Check recorded ECU responses.
 """Lokalny raport CFFB. Nie łączy się z samochodem i nie zapisuje danych ECU."""
 import argparse
 import csv
