@@ -76,6 +76,8 @@ int main() {
     screen.rows=567;screen.sd="SD OK";screen.lastWrite=t;strcpy(screen.path,"/DPF_01234567.csv");
     CHECK(m.percent(t)==86 && m.alert(t)==Alert::Near);
     put(Cmd::Battery,1410);put(Cmd::DeltaP,14);
+    screen.sd="CSV OFF";screen.rows=0;screen.path[0]=0;
+    put(Cmd::Calc114F,1978);CHECK(m.percent(t)==92 && m.alert(t)==Alert::Near);
     capture("ws-near");
     put(Cmd::Calc114F,688);put(Cmd::Inlet,285);
     capture("ws-normal");
@@ -85,9 +87,9 @@ int main() {
     }
     tap(42,122,110);CHECK(screen.page==Page::Raw);
     tap(172,122,-110);CHECK(screen.page==Page::Main);
-    m.episode.running=true;capture("ws-warm");
-    put(Cmd::Calc114F,1462);put(Cmd::DeltaP,32);
-    m.temp.active=true;put(Cmd::Inlet,615);capture("ws-burn");
+    put(Cmd::Calc114F,2107);put(Cmd::Post2,10);m.episode.running=true;capture("ws-warm");
+    put(Cmd::Calc114F,2107);put(Cmd::DeltaP,32);
+    m.temp.active=true;put(Cmd::Inlet,615);CHECK(m.percent(t)==98 && m.alert(t)==Alert::Burn);capture("ws-burn");
     for(int i=0;i<24;i++){
         snprintf(shot,sizeof shot,"anim%03d",56+i);
         capture(shot);t+=140;

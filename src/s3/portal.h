@@ -94,7 +94,7 @@ static void info() {
     json+="\",\"ota\":"; json+=target?"true":"false";
     char line[180];
     snprintf(line,sizeof line,",\"values\":[%d,%d,%d,%d,%d,%d,%d],\"events\":[",
-        cfg->nearG10,cfg->fullG10,cfg->high,cfg->low,cfg->brightness,cfg->audio,nv->getBool("raw",false));
+        cfg->nearG10,cfg->fullG10,cfg->high,cfg->low,cfg->brightness,cfg->audio,nv->getUChar("csvMode",0));
     json+=line;
     auto& b=screen->history.book;
     for (unsigned i=0;i<b.size();++i) {
@@ -116,9 +116,9 @@ static void settings() {
         n[j]=v.toInt();
     }
     dpf::Settings next{n[0],n[1],n[2],n[3],n[4],n[5]};
-    if (!next.valid()) return reply(400,"Sprawdź zakresy i kolejność progów");
+    if (n[6]>2 || !next.valid()) return reply(400,"Sprawdź zakresy i kolejność progów");
     if (nv->putBytes("limits",&next,sizeof next)!=sizeof next) return reply(500,"Błąd zapisu");
-    if(n[6]>1 || !nv->putBool("raw",n[6])) return reply(500,"Błąd zapisu RAW");
+    if(nv->putUChar("csvMode",n[6])!=1) return reply(500,"Błąd zapisu trybu CSV");
     *cfg=next;
     reply(200,"Zapisano. Wróć do pomiarów przyciskiem na ekranie.");
 }

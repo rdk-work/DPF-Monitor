@@ -1,25 +1,25 @@
 # DPF Monitor • CFFB
 
-> **Projekt w fazie testów · v0.16 Pre-release**  
+> **Projekt w fazie testów · v0.17 Pre-release**  
 > Wykrywanie wypalania jest eksperymentalne. Bezpośrednia flaga regeneracji z ECU nadal wymaga potwierdzenia. Monitor służy wyłącznie do odczytu.
 
-[**Pobierz wydanie testowe v0.16**](https://github.com/rdk-work/DPF-Monitor/releases/tag/v0.16) · [Instalacja i obsługa](docs/Waveshare-0.16.md) · [Źródła i ograniczenia](SOURCES.md)
+[**Pobierz wydanie testowe v0.17**](https://github.com/rdk-work/DPF-Monitor/releases/tag/v0.17) · [Instalacja i obsługa](docs/Waveshare-0.17.md) · [Źródła i ograniczenia](SOURCES.md)
 
 ## Do czego służy DPF Monitor?
 
 **DPF Monitor to osobny wyświetlacz do samochodu, który pomaga zauważyć, kiedy filtr cząstek stałych (DPF) zaczyna się rozgrzewać i kiedy może trwać wypalanie sadzy.** Powstał z myślą o kierowcach 2.0 TDI CFFB, szczególnie tych, którzy często jeżdżą na krótkich trasach. Pod koniec jazdy wystarczy spojrzeć na ekran, żeby sprawdzić, czy monitor wykrył oznaki regeneracji.
 
-Po włączeniu zasilania monitor automatycznie szuka adaptera Vgate iCar Pro 4.0 w gnieździe OBD2 i łączy się z nim przez Bluetooth Low Energy. Pomiary i zapis na kartę działają bez telefonu. Program odczytuje dane ze sterownika silnika (ECU). Nie wymusza regeneracji, nie kasuje błędów i nie zmienia ustawień samochodu.
+Po włączeniu zasilania monitor automatycznie szuka adaptera Vgate iCar Pro 4.0 w gnieździe OBD2 i łączy się z nim przez Bluetooth Low Energy. Do codziennych pomiarów wystarczy monitor i adapter. Telefon i karta microSD są opcjonalne. Program odczytuje dane ze sterownika silnika (ECU). Nie wymusza regeneracji, nie kasuje błędów i nie zmienia ustawień samochodu.
 
 Profil rozwijamy dla **2.0 TDI CFFB**. Zgodność z innymi silnikami i wersjami sterownika wymaga osobnych testów.
 
 ## Ekrany monitora
 
-| Ekran startowy | 🟢 Przed wypalaniem | 🔴 W trakcie wypalania |
-|:---:|:---:|:---:|
-| [![Start DPF Monitor 0.16 TEST](docs/ws-start.png)](docs/ws-start.png) | [![Normalna praca, 32%, 285°C](docs/ws-normal.png)](docs/ws-normal.png) | [![Wypalanie aktywne, 68%, 615°C](docs/ws-burn.png)](docs/ws-burn.png) |
+| Start | 🟢 Normalna praca | 🟠 Blisko progu | 🔴 Wypalanie |
+|:---:|:---:|:---:|:---:|
+| [![Start 0.17 TEST](docs/ws-start.png)](docs/ws-start.png) | [![Normalna praca, 32%](docs/ws-normal.png)](docs/ws-normal.png) | [![Blisko progu, 92%](docs/ws-near.png)](docs/ws-near.png) | [![Wypalanie, 98%](docs/ws-burn.png)](docs/ws-burn.png) |
 
-Zrzuty z testów interfejsu v0.16 na ekranie 240 × 320 px. Wartości są przykładowe. Kliknij obraz, aby otworzyć go osobno.
+Zrzuty z symulacji interfejsu v0.17. **32%, 92% i 98% to przykładowe odczyty.** Sterownik może rozpocząć regenerację przy innym poziomie sadzy. Kliknij obraz, aby go powiększyć.
 
 ## Jak czytać ekran DPF?
 
@@ -32,7 +32,7 @@ Zrzuty z testów interfejsu v0.16 na ekranie 240 × 320 px. Wartości są przyk�
 
 **Co oznacza procent na ekranie?** Monitor przelicza obliczoną masę sadzy względem ustawionej skali. Domyślnie 21,5 g odpowiada 100%, więc 6,88 g daje 32%. Progi i skalę można zmienić w panelu Wi-Fi. Kreska oznacza brak aktualnego odczytu.
 
-**Czy czerwony ekran zawsze oznacza regenerację?** Nie. Wysoka temperatura spalin i dotrysk mogą mieć inne przyczyny. Wersja 0.16 ocenia przebieg procesu na podstawie tych sygnałów. Bezpośredni status regeneracji z ECU nadal sprawdzamy.
+**Czy czerwony ekran zawsze oznacza regenerację?** Nie. Wysoka temperatura spalin i dotrysk mogą mieć inne przyczyny. Wersja 0.17 ocenia przebieg procesu na podstawie tych sygnałów. Bezpośredni status regeneracji z ECU nadal sprawdzamy.
 
 ## Co można sprawdzić podczas jazdy i po niej?
 
@@ -41,11 +41,19 @@ Zrzuty z testów interfejsu v0.16 na ekranie 240 × 320 px. Wartości są przyk�
 - **Historia** przechowuje 20 ostatnich zdarzeń. Pokazuje średni odstęp między regeneracjami i średni czas ich trwania dla pełnych obserwacji z resetem dystansu. Krótki epizod rozgrzewania lub utrata połączenia nie trafiają do tych średnich. Na podstawie tempa przyrostu sadzy monitor szacuje też dystans do osiągnięcia ustawionej skali 100%.
 - **Panel Wi-Fi** umożliwia na postoju pobieranie plików CSV, przeglądanie wykresów, zmianę jasności i progów oraz aktualizację oprogramowania. Na czas pracy panelu monitor wstrzymuje pomiary i zapis.
 
-### Jak przeanalizować krótki alarm?
+## Logi testowe
+
+**Zapis logów na microSD jest domyślnie wyłączony (CSV OFF).** Aplikacja jest w fazie testów. Logi służą głównie twórcy do porównywania reakcji monitora z odczytami sterownika i dopracowania wykrywania regeneracji, zwłaszcza krótkich epizodów rozgrzewania.
+
+Do codziennego korzystania z monitora nie trzeba ich włączać. Odczyty, alarmy i historia 20 zdarzeń działają bez CSV. Pliki pozostają na karcie. Monitor nie przesyła ich automatycznie do twórcy.
+
+Aby pomóc w testach, na postoju otwórz **Menu → Wi-Fi**, połącz się z siecią monitora i przejdź do **http://192.168.4.1**. W sekcji **Ustawienia monitora → Zapis logów na microSD** wybierz **Logi testowe CSV**. Zapisz ustawienia i wróć do pomiarów. Tryb z pełnym RAW tworzy duże pliki. Po teście wybierz **Wyłączony** i zapisz ponownie. Monitor pamięta wybór po restarcie i zachowuje starsze pliki.
+
+### Jak przeanalizować krótki alarm po włączeniu zapisu?
 
 Jeśli czerwony ekran pojawił się tylko na chwilę, po jeździe otwórz plik **REG** z karty microSD. Porównaj temperaturę przed filtrem, masę sadzy i dystans od ostatniej regeneracji. Sprawdź, czy po wzroście temperatury sadza zaczęła spadać i czy licznik kilometrów się wyzerował. Przy dostępnym buforze plik obejmuje też do 5 minut przed alarmem.
 
-Podczas zwykłej jazdy monitor zapisuje dane co 15 s, od 80% skali co 5 s, a przy czerwonym alarmie co sekundę. Przez 5 minut po alarmie zapisuje co 5 s. Zmiany badanych flag ECU trafiają do osobnego pliku. **Starsze pliki na karcie pozostają zachowane** niezależnie od limitu 20 zdarzeń w historii urządzenia.
+Po włączeniu logów monitor podczas zwykłej jazdy zapisuje dane co 15 s, od 80% skali co 5 s, a przy czerwonym alarmie co sekundę. Przez 5 minut po alarmie zapisuje co 5 s. Zmiany badanych flag ECU trafiają do osobnego pliku. **Starsze pliki na karcie pozostają zachowane** niezależnie od limitu 20 zdarzeń w historii urządzenia.
 
 ## Sprzęt i instalacja
 
@@ -62,6 +70,6 @@ W katalogu projektu uruchom polecenia z zainstalowanymi PlatformIO, Pythonem 3 i
     python tests/images.py
     python tests/run.py
 
-Kod dla Cardputera ADV jest dostępny w osobnym środowisku PlatformIO **adv**. Obrazy w wydaniu v0.16 pasują wyłącznie do Waveshare.
+Pliki BIN z tego wydania są przeznaczone wyłącznie dla Waveshare 29667.
 
 W zgłoszeniach podaj wersję programu, model adaptera, kod silnika i objawy. Przed udostępnieniem fragmentów logów usuń identyfikatory pojazdu i urządzeń.

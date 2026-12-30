@@ -80,7 +80,7 @@ void mountCard() {
     ready=SD.begin(board::sdCs,SPI,10000000,"/sd",5,false);
     screen.sd=ready?"SD gotowa":"Brak SD";
 }
-bool fullRaw;
+bool csvEnabled=false, fullRaw=false;
 char rawPath[24],ecuPath[24],regPath[24];
 dpf::Snapshot *history,header,sample;
 dpf::Cadence cadence;
@@ -129,6 +129,7 @@ void appendLog(char* path,const char* prefix,const char* hdr,const char* row,boo
     screen.sd=(gap || dpf::lostCsv())?"Luki SD":"SD OK";
 }
 void serviceCsv() {
+    if(!csvEnabled) return;
     mountCard();
     dpf::CsvLine line;
     if(dpf::readCsv(line)){
@@ -162,7 +163,7 @@ void setup() {
     Serial.begin(115200);
     wifiOnly=wifiBoot==0x29667011 && esp_reset_reason()==ESP_RST_SW;
     wifiBoot=0;
-    Serial.printf("WS16 reset=%d\n",int(esp_reset_reason()));
+    Serial.printf("WS17 reset=%d\n",int(esp_reset_reason()));
     board::begin();
     frame=(uint16_t*)ps_malloc(board::width*board::height*sizeof(uint16_t));
     if(!frame) frame=strip;
@@ -179,26 +180,31 @@ void setup() {
         screen.alertBg=memory.getBool("pulse",true);
     }
     Serial.println(panel::marker);
-    Serial.printf("WS16 display=%s\n",frame==strip?"internal":"PSRAM");
+    Serial.printf("WS17 display=%s\n",frame==strip?"internal":"PSRAM");
     screen.boot=millis()-260;
     if(wifiOnly) panel::begin(screen,options,memory);
     else {
-        history=(dpf::Snapshot*)ps_calloc(capacity,sizeof(dpf::Snapshot));
-        if(!history) gap=true;
-        header.format(nullptr,0);
-        fullRaw=memoryOK && memory.getBool("raw",false);
-        dpf::startBle(true,options,true);
+        // A fresh key keeps logging off after upgrades, even with legacy RAW enabled.
+        const auto mode=memoryOK?memory.getUChar("csvMode",0):0;
+        csvEnabled=mode==1 || mode==2;
+        fullRaw=mode==2;
+        if(csvEnabled){
+            history=(dpf::Snapshot*)ps_calloc(capacity,sizeof(dpf::Snapshot));
+            if(!history) gap=true;
+            header.format(nullptr,0);
+        } else screen.sd="CSV OFF";
+        dpf::startBle(true,options,true,csvEnabled);
     }
     rendered=millis();
     render(rendered);
     board::brightness(options.brightness);
-    Serial.println("WS16 ready");
+    Serial.println("WS17 ready");
 }
 void loop() {
     static uint32_t beat=0;
     if(millis()-beat>2500) {
         beat=millis();
-        Serial.printf("WS16 uptime=%lu psram=%u heap=%u page=%u link=%u rows=%lu\n",
+        Serial.printf("WS17 uptime=%lu psram=%u heap=%u page=%u link=%u rows=%lu\n",
             (unsigned long)beat,ESP.getPsramSize(),ESP.getFreeHeap(),unsigned(screen.page),unsigned(view.link),(unsigned long)screen.rows);
     }
     if(wifiOnly) panel::loop();

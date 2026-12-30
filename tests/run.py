@@ -21,6 +21,7 @@ for program, extra in [("smart", []), ("check", []), ("regen", []), ("cffb", [])
     subprocess.run([str(exe.resolve())], check=True)
     if program=="ble":
         subprocess.run([str(exe.resolve()),"auto"], check=True)
+        subprocess.run([str(exe.resolve()),"auto","off"], check=True)
 
 # The BLE transport must remain the only sender.
 source = [p for p in Path("src").rglob("*") if p.suffix in (".h", ".cpp")]

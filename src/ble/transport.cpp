@@ -38,7 +38,7 @@ struct Peer {
 };
 bool automatic=false;
 Settings bootSettings;
-bool fastBoot=false;
+bool fastBoot=false, loggingOn=false;
 std::atomic<Focus> focus{Focus::Dashboard};
 class Session {
     bool autoWanted=false;
@@ -59,29 +59,31 @@ class Session {
     void record(Cmd cmd, Result result) {
         const auto now = millis();
         bool changed=false;
-        if(direct(cmd) || (cmd>=Cmd::RegenRaw && cmd<=Cmd::RegenStats)){
+        if(loggingOn && (direct(cmd) || (cmd>=Cmd::RegenRaw && cmd<=Cmd::RegenStats))){
             auto& prev=monitor.trials[slotOf(cmd)];
             changed=prev.cmd!=cmd || prev.result.status!=result.status || strcmp(prev.result.raw,result.raw);
         }
         monitor.accept(cmd, result, now);
-        char decoded[64];
-        outcome(decoded, sizeof decoded, Entry{cmd,result,now});
-        const char* mode = !uds(cmd) ? "OBD/ELM" : (approved(cmd) ? "LIVE" : "PROBA");
-        Serial.printf("%lu;%s;%s;%s;%s;%s;%s\n", static_cast<unsigned long>(now),
-            profileName(monitor.profile),command(cmd),result.raw,decoded,description(result.status),mode);
         if (autoWanted && !monitor.checking() && monitor.obdReady(now))
             monitor.startStream(now);
-        if (monitor.streaming && !local(cmd)) {
-            CsvLine line{};
-            line.changed=changed;
-            int n=snprintf(line.text,sizeof line.text,"%lu;%lu;CFFB;%s;%s;%s;%s;TEST;%s;%lu;%d;%s\n",
-                static_cast<unsigned long>(now),static_cast<unsigned long>(monitor.batchStart),
-                command(cmd),result.raw,decoded,description(result.status),
-                monitor.heat(now)==Heat::Hot?"TEMP_HIGH":
-                    (monitor.validTrial(Cmd::Inlet,now)?"TEMP_LOW":"NA"),
-                static_cast<unsigned long>(monitor.temp.active?now-monitor.temp.start:0),
-                monitor.temp.peak,alertName(monitor.alert(now)));
-            if (n<0 || size_t(n)>=sizeof line.text || xQueueSend(csv,&line,0)!=pdTRUE) ++lost;
+        if(loggingOn){
+            char decoded[64];
+            outcome(decoded, sizeof decoded, Entry{cmd,result,now});
+            const char* mode = !uds(cmd) ? "OBD/ELM" : (approved(cmd) ? "LIVE" : "PROBA");
+            Serial.printf("%lu;%s;%s;%s;%s;%s;%s\n", static_cast<unsigned long>(now),
+                profileName(monitor.profile),command(cmd),result.raw,decoded,description(result.status),mode);
+            if (monitor.streaming && !local(cmd)) {
+                CsvLine line{};
+                line.changed=changed;
+                int n=snprintf(line.text,sizeof line.text,"%lu;%lu;CFFB;%s;%s;%s;%s;TEST;%s;%lu;%d;%s\n",
+                    static_cast<unsigned long>(now),static_cast<unsigned long>(monitor.batchStart),
+                    command(cmd),result.raw,decoded,description(result.status),
+                    monitor.heat(now)==Heat::Hot?"TEMP_HIGH":
+                        (monitor.validTrial(Cmd::Inlet,now)?"TEMP_LOW":"NA"),
+                    static_cast<unsigned long>(monitor.temp.active?now-monitor.temp.start:0),
+                    monitor.temp.peak,alertName(monitor.alert(now)));
+                if (n<0 || size_t(n)>=sizeof line.text || xQueueSend(csv,&line,0)!=pdTRUE) ++lost;
+            }
         }
         if (monitor.elmReady && result.status == Status::Ok && !saved.same(selected)) {
             if (storage && prefs.putBytes("peer",&selected,sizeof selected)==sizeof selected)
@@ -284,7 +286,7 @@ public:
         NimBLEDevice::init("");
         client = NimBLEDevice::createClient();
         if (client) client->setConnectTimeout(5);
-        Serial.println("ms;profil;zapytanie;odpowiedz;dekodowanie;status;tryb");
+        if(loggingOn) Serial.println("ms;profil;zapytanie;odpowiedz;dekodowanie;status;tryb");
         while (true) {
             Event event;
             if (xQueueReceive(actions,&event,0)==pdTRUE) handle(event);
@@ -312,7 +314,8 @@ void worker(void*) {
 bool readCsv(CsvLine& line) { return xQueueReceive(csv,&line,0)==pdTRUE; }
 unsigned lostCsv() { return lost.load(); }
 void setFocus(Focus f){focus=f;}
-void startBle(bool automaticCffb, Settings settings,bool quick) {
+void startBle(bool automaticCffb, Settings settings,bool quick,bool logging) {
+    loggingOn=logging;
     fastBoot=quick;
     if (settings.valid()) bootSettings=settings;
     automatic=automaticCffb;

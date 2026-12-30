@@ -39,15 +39,15 @@ W Q3 dla 114E i 114F odnotowano zależność od sesji rozszerzonej. Firmware nie
 - [NimBLE-Arduino 1.4.3](https://github.com/h2zero/NimBLE-Arduino/tree/1.4.3), Apache-2.0, biblioteka źródłowa z rejestru PlatformIO. Sprawdzono API w `src/NimBLEClient.h`, `NimBLEScan.h`, `NimBLERemoteCharacteristic.h`, `NimBLEAddress.h`. W katalogu `licenses` znajdują się oryginalne licencje tej biblioteki, jej części Apache NimBLE (z NOTICE), tinycrypt, Arduino-ESP32 i ESP-IDF.
 - Własna tablica bitmap `src/s3/font.inc` powstała narzędziem `tools/Font.cs` z lokalnego DejaVu Sans Condensed Bold 2.37, plik `DejaVuSansCondensed-Bold.ttf`, SHA-256 `38098d0b8edd8430a0f53fb2831b5d36037563a998a620d3c87a4d7591766d20`. Copyright 2003 Bitstream, Inc., 2006 Tavmjong Bah. Zmiany DejaVu w domenie publicznej. Oryginalny tekst licencji z metadanych zawiera [licenses/DejaVu.txt](licenses/DejaVu.txt). Tablica jest dostarczona ze źródłami, odtwarzanie jej nie jest potrzebne do kompilacji.
 
-## ADV 0.5
+## Status regeneracji
 
 [SAE J1979-DA, tabela B118, strona 87](https://f30.bimmerpost.com/forums/attachment.php?attachmentid=1800282&d=1523076762#page=87) definiuje flagi PID 8B. Standard nie gwarantuje ich dostępności na CFFB. Użytkownik dopuścił 0180 i 018B w teście AUTO.
 [ScanGauge dla Passata TDI SE 2015](https://www.scangauge.com/xgauge/dpf-regen-onoff-2015-vw-passat-tdi-se-2-0l-diesel/) wskazuje 229D63. Inny rocznik i brak walidacji na CFFB 2012. Zachowujemy surową odpowiedź bez przypisania bitu.
 
-## ADV 0.7
+## Rozgrzewanie filtra
 
-Punktem odniesienia dla wczesnego alarmu jest [logika projektu v-cu](https://github.com/v-cu/dpf-load-monitor-wide/blob/main/firmware/main/ui_logic.c#L355-L418). Zasady potwierdzania spadku sadzy oraz alarmu zastępczego są eksperymentalne. Wyprowadzenia I2S i układ ES8311 według [dokumentacji M5Stack](https://docs.m5stack.com/en/core/Cardputer-Adv). Konfigurację rejestrów DAC sprawdzono w [M5Unified.inl](https://github.com/m5stack/M5Unified/blob/master/src/M5Unified.inl), funkcja _speaker_enabled_cb_cardputer_adv. Sygnały są lokalnymi tonami informacyjnymi.
+Punktem odniesienia dla wczesnego alarmu jest [logika projektu v-cu](https://github.com/v-cu/dpf-load-monitor-wide/blob/main/firmware/main/ui_logic.c#L355-L418). Zasady potwierdzania spadku sadzy oraz alarmu zastępczego są eksperymentalne.
 
-## ADV 0.10
+## Dane silnika i OTA
 
 Olej, temperatura przy turbinie, dolot i napięcie według [v-cu/can_dpf.c](https://github.com/v-cu/dpf-load-monitor-wide/blob/main/firmware/main/can_dpf.c). MAP oraz atmosferyczne są hipotezą mapowania standardowych wartości 0B i 33 w zakresie F4xx. Brak potwierdzenia na CFFB. Używamy tylko usługi odczytu 22 i wcześniej uzgodnionych zapytań OBD. Aktualizacja lokalnej aplikacji wykorzystuje [ESP-IDF OTA](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/system/ota.html) i nie dotyczy ECU.

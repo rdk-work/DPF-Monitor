@@ -193,7 +193,7 @@ void setup() {
     screen.open(adv::Page::Auto);
     screen.draw(frame,view,millis());
     show();
-    dpf::startBle(true,options);
+    dpf::startBle(true,options,false,true);
 }
 void loop() {
     if (wifiOnly) panel::loop();

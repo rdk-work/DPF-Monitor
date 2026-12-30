@@ -5,6 +5,7 @@
 #include "Preferences.h"
 using namespace dpf;
 static unsigned checks;
+static bool noLogging;
 #define CHECK(test) do { ++checks; if (!(test)) { printf("FAIL %d at %u: %s\n",__LINE__,clockMs,#test); exit(1); } } while (0)
 struct Stop {};
 void vTaskDelay(uint32_t duration) {
@@ -19,6 +20,14 @@ void vTaskDelay(uint32_t duration) {
     if (hotTest) {
         static unsigned samples=0;
         CsvLine line{};
+        if(noLogging){
+            CHECK(!readCsv(line) && !lostCsv());
+            if(clockMs>20000){
+                CHECK(m.streaming && m.heat(clockMs)==Heat::Hot);
+                throw Stop{};
+            }
+            return;
+        }
         while (readCsv(line)) {
             if (strstr(line.text,";2211B2;")) {
                 CHECK(strstr(line.text,";TEMP_HIGH;"));
@@ -91,6 +100,14 @@ void vTaskDelay(uint32_t duration) {
     } else if (step==50 && m.streaming && m.trials[slotOf(Cmd::Cyl1)].cmd==Cmd::Cyl1) {
         CsvLine line{};
         bool got=false, vw=false, obd=false;
+        if(noLogging){
+            CHECK(!readCsv(line) && !lostCsv());
+            if(clockMs>20000){
+                CHECK(m.streaming && m.heat(clockMs)==Heat::Hot);
+                throw Stop{};
+            }
+            return;
+        }
         while (readCsv(line)) {
             CHECK(!strstr(line.text,"00:00:00"));
             if (strstr(line.text,";229D63;7E8100A629D63030144|7E82100010020555555;03014400010020 HEX;")) vw=true;
@@ -142,7 +159,9 @@ int main(int argc,char**) {
         ads.erase(ads.begin(),ads.end()-1);
         vgate.write=true;
     }
-    startBle(hotTest);
+    noLogging=argc>2;
+    if(noLogging) startBle(true,{},true);
+    else startBle(hotTest,{},false,true);
     try { task(nullptr); } catch (const Stop&) {
         printf("PASS: %u checks, synthetic BLE/ELM session\n",checks);
         return 0;

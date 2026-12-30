@@ -130,7 +130,7 @@ struct Canvas {
         mid(120,215,"2.0 TDI",fade(780,muted),caption);
         int w=rise(800,720)*96/255;
         if(w>62){box(120-w,244,w-62,1,fade(700,red));box(182,244,w-62,1,fade(700,red));}
-        mid(120,235,"0.16 TEST",fade(850,white),small);
+        mid(120,235,"0.17 TEST",fade(850,white),small);
         roundBox(32,278,176,4,2,tile);
         int n=rise(120,2760)*176/255;
         if(n>4) roundBox(32,278,n,4,2,red);
@@ -338,7 +338,7 @@ void Screen::draw(uint16_t* pixels,const View& v,uint32_t now,int top,int bottom
         format(Cmd::RegenKm);
         c.text(17,277,"Od ost. wypalania",muted,caption);
         c.right(223,277,buf,white,caption);
-        c.text(10,300,m.demo?"Wyjdź":sd,!strcmp(sd,"SD OK")?mint:amber,tiny);
+        c.text(10,300,m.demo?"Wyjdź":sd,!strcmp(sd,"CSV OFF")?muted:(!strcmp(sd,"SD OK")?mint:amber),tiny);
         c.right(230,300,"Menu  >",white,tiny);
         if(hot && alertBg) {
             for(int x:{0,238}) c.box(x,0,2,320,accent);
@@ -372,7 +372,7 @@ void Screen::draw(uint16_t* pixels,const View& v,uint32_t now,int top,int bottom
     if(slide(page)>0 && page!=Page::Raw && page!=Page::History) c.dots(slide(page),accent);
     if(page==Page::Menu){
         for(int i=0;i<10;i++) c.menuTile(i,i==9?(alertBg?"Tło TAK":"Tło NIE"):menu[i],i==9?amber:accent);
-        c.mid(120,286,"0.16",muted);
+        c.mid(120,286,"0.17",muted);
     } else if(page==Page::Details || page==Page::Engine){
         bool engine=page==Page::Engine;
         constexpr const char* labels[]={"Sadza obl.","Zmierzona","Przed DPF","Za DPF","Różnica","Popiół","Od reg.","Czas"};
@@ -436,7 +436,7 @@ void Screen::draw(uint16_t* pixels,const View& v,uint32_t now,int top,int bottom
         } else c.mid(120,94,linkText(v.link),white,normal);
         c.button(10,229,220,v.link==Link::Paused?"Wznów":"Zapomnij i skanuj",amber);
     } else if(page==Page::Log){
-        c.mid(120,48,sd,amber,normal);c.mid(120,82,path,muted);
+        c.mid(120,48,sd,amber,normal);c.mid(120,82,!strcmp(sd,"CSV OFF")?"Włącz w panelu Wi-Fi":path,muted);
         snprintf(buf,sizeof buf,"%lu",(unsigned long)rows);c.pair(109,"Wiersze",buf);
         if(rows) snprintf(buf,sizeof buf,"%lu s temu",(unsigned long)(now-lastWrite)/1000);else strcpy(buf,"—");
         c.pair(143,"Zapis",buf);snprintf(buf,sizeof buf,"%u,%u /s",m.rate10/10,m.rate10%10);c.pair(177,"Zapytania",m.streaming?buf:linkText(v.link));

@@ -6,7 +6,7 @@ release/
 *.zip
 *.csv
 docs/*
-!docs/Waveshare-0.16.md
+!docs/Waveshare-0.17.md
 !docs/ws-start.png
 !docs/ws-normal.png
 !docs/ws-menu.png
