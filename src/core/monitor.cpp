@@ -1,4 +1,4 @@
-// Kolejność odczytów i rozpoznawanie faz regeneracji.
+// Schedule queries and estimate regeneration phases.
 #include "monitor.h"
 
 namespace dpf {
