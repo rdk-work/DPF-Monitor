@@ -1,3 +1,4 @@
+// Symulacja skanowania BLE i wymiany danych GATT.
 #pragma once
 #include "Arduino.h"
 struct NimBLEUUID {
