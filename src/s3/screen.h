@@ -1,4 +1,4 @@
-// Stan ekranu i nawigacji dotykowej.
+// Track screen state and navigation.
 #pragma once
 #include "core/session.h"
 #include "core/history.h"
