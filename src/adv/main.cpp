@@ -1,4 +1,4 @@
-// Uruchomienie sprzętu i główna pętla wersji ADV.
+// Initialize the hardware and run the ADV event loop.
 #include <Arduino.h>
 #include <Wire.h>
 #include <SPI.h>
