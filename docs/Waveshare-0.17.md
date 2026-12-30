@@ -1,5 +1,7 @@
 # DPF Monitor 0.17 • W FAZIE TESTÓW • Waveshare 29667 • Passat B7 CFFB
 
+[Zdjęcia i podgląd ekranów](README.md)
+
 ## Start i panel Wi-Fi
 
 Wersja 0.17 zachowuje inicjalizację ST7789 sprawdzoną na płytce z wersją 0.14. Po włączeniu pojawia się animacja wkładu filtra. Podświetlenie włącza się po przesłaniu pierwszej klatki. Przy dostępnym drugim buforze PSRAM wyświetlacz dostaje tylko zmienione pasy obrazu, a przesuwanie palcem ma dwie klatki pośrednie. Domyślne ustawienie 85% nadal włącza pełne podświetlenie jak w 0.14.
