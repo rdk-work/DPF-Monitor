@@ -1,3 +1,4 @@
+# Local builds, test logs and private files
 .pio/
 .vscode/
 __pycache__/
