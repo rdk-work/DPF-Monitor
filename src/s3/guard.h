@@ -1,3 +1,4 @@
+// Weryfikacja nazw plików CSV i identyfikatora obrazu OTA.
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
