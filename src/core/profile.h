@@ -1,3 +1,4 @@
+// Lista obsługiwanych zapytań i przeliczniki wartości.
 #pragma once
 #include <stdint.h>
 #include <stddef.h>
