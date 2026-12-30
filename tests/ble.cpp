@@ -1,3 +1,4 @@
+// Scenariusze połączenia, utraty sygnału i wznowienia odczytów.
 // Run the actual BLE worker against a simulated scanner, GATT and ELM.
 #include "ble/transport.h"
 #include "Arduino.h"
