@@ -1,4 +1,4 @@
-// Stan widoków i obsługa klawiszy.
+// Track screen state and key presses.
 #pragma once
 #include "core/session.h"
 #include "core/history.h"
