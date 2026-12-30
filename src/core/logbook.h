@@ -1,4 +1,4 @@
-// Format próbek CSV i odstępy między zapisami.
+// Format samples and choose logging intervals.
 #pragma once
 #include "monitor.h"
 #include <stdio.h>
