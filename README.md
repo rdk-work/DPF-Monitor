@@ -8,7 +8,7 @@ See the soot load, exhaust temperature and distance since the last regeneration 
 |:---:|:---:|:---:|:---:|
 | [![Startup](docs/ws-start.png)](docs/ws-start.png) | [![Normal operation, 32%](docs/ws-normal.png)](docs/ws-normal.png) | [![Near threshold, 92%](docs/ws-near.png)](docs/ws-near.png) | [![Regeneration, 98%](docs/ws-burn.png)](docs/ws-burn.png) |
 
-**Still in testing.** The monitor only reads engine data. It estimates when regeneration is happening and can get it wrong. The screenshots show simulated readings. The device menus are in Polish.
+**Still in testing.** The monitor only reads engine data. It estimates when regeneration is happening and can get it wrong. The screenshots show simulated readings. Version 0.18 adds English and Polish on the display and in the Wi-Fi dashboard. To switch from Polish, tap **Menu → Ustawienia → Język**.
 
 ## Will it work in my car?
 
@@ -37,4 +37,4 @@ If you try another engine, please [share your results](https://github.com/rdk-wo
 
 CSV logging is off by default. If you’d like to help me improve regeneration detection, you can turn it on in the Wi-Fi dashboard. Logs stay on your microSD card unless you share them.
 
-[**Download v0.17**](https://github.com/rdk-work/DPF-Monitor/releases/tag/v0.17) · [Quick start](docs/README.md) · [Full guide in Polish](docs/Waveshare-0.17.md) · [Sources](SOURCES.md)
+[**Download v0.18**](https://github.com/rdk-work/DPF-Monitor/releases/tag/v0.18) · [Quick start](docs/README.md) · [Polish guide for v0.17](docs/Waveshare-0.17.md) · [Sources](SOURCES.md)

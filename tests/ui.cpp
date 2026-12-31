@@ -54,12 +54,24 @@ int main() {
     }
     t=2100;capture("ws-start");tap(110,100);CHECK(screen.page==Page::Main);
     capture("ws-off");tap(150,160);CHECK(screen.page==Page::Menu);capture("ws-menu");
-    for(unsigned i=0;i<9;i++){
-        tap(i%2?175:55,60+46*(i/2));
-        CHECK(unsigned(screen.page)==unsigned(Page::Details)+i+(i==8));capture(nullptr);
-        tap(198,295);CHECK(screen.page==Page::Menu);
+    tap(120,295);CHECK(!screen.english && screen.page==Page::Menu);
+    for(int pass=0;pass<2;pass++){
+        CHECK(screen.english==bool(pass));
+        capture(pass?"en-menu":"ws-menu");
+        for(unsigned i=0;i<7;i++){
+            tap(i%2?175:55,60+46*(i/2));
+            CHECK(unsigned(screen.page)==unsigned(Page::Details)+i);capture(nullptr);
+            tap(198,295);CHECK(screen.page==Page::Menu);
+        }
+        tap(175,195);CHECK(screen.page==Page::Settings);
+        capture(pass?"en-settings":"ws-settings");
+        tap(110,225);CHECK(screen.page==Page::DemoAsk);capture(nullptr);
+        tap(198,295);tap(175,195);
+        tap(110,165);CHECK(!screen.alertBg);tap(110,165);CHECK(screen.alertBg);
+        CHECK(tap(120,65).action==Action::None && screen.english!=bool(pass));
+        CHECK(screen.page==Page::Settings && !screen.wifiRequest);
+        tap(198,295);
     }
-    tap(175,245);CHECK(!screen.alertBg);tap(175,245);CHECK(screen.alertBg);
     tap(60,162);CHECK(screen.page==Page::Raw);tap(110,291);CHECK(screen.index==1);
     tap(30,293);v.link=Link::Choose;v.count=2;v.generation=42;
     tap(100,111);CHECK(screen.page==Page::Adapters);
@@ -82,6 +94,7 @@ int main() {
     capture("ws-near");
     put(Cmd::Calc114F,688);put(Cmd::Inlet,285);
     capture("ws-normal");
+    screen.english=true;capture("en-normal");screen.english=false;
     for(int i=1;i<=6;i++){
         tap(194,124,-128);CHECK(screen.page==(i==6?Page::Main:Page(unsigned(Page::Details)+i-1)));
         capture(nullptr);
@@ -91,12 +104,13 @@ int main() {
     put(Cmd::Calc114F,2107);put(Cmd::Post2,10);m.episode.running=true;capture("ws-warm");
     put(Cmd::Calc114F,2107);put(Cmd::DeltaP,32);
     m.temp.active=true;put(Cmd::Inlet,615);CHECK(m.percent(t)==98 && m.alert(t)==Alert::Burn);capture("ws-burn");
+    screen.english=true;capture("en-burn");screen.english=false;
     for(int i=0;i<24;i++){
         snprintf(shot,sizeof shot,"anim%03d",56+i);
         capture(shot);t+=140;
     }
     tap(15,295);capture("ws-log");CHECK(tap(110,244).action==Action::Cancel);
-    tap(190,295);tap(190,195);CHECK(screen.page==Page::WifiAsk && !screen.wifiRequest);
+    tap(190,295);tap(190,195);tap(110,115);CHECK(screen.page==Page::WifiAsk && !screen.wifiRequest);
     tap(115,220);CHECK(screen.wifiRequest);
     for(unsigned p=0;p<=unsigned(Page::DemoAsk);++p){screen.open(Page(p));capture(nullptr);}
     screen.open(Page::Wifi);

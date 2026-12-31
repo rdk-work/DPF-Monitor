@@ -164,7 +164,7 @@ void setup() {
     Serial.begin(115200);
     wifiOnly=wifiBoot==0x29667011 && esp_reset_reason()==ESP_RST_SW;
     wifiBoot=0;
-    Serial.printf("WS17 reset=%d\n",int(esp_reset_reason()));
+    Serial.printf("WS18 reset=%d\n",int(esp_reset_reason()));
     board::begin();
     frame=(uint16_t*)ps_malloc(board::width*board::height*sizeof(uint16_t));
     if(!frame) frame=strip;
@@ -178,10 +178,11 @@ void setup() {
         if(memory.getBytesLength("journal")==sizeof book) memory.getBytes("journal",&book,sizeof book);
         if(!book.valid()) book={};
         if(book.recover()) saveJournal();
+        screen.english=memory.getBool("english",false);
         screen.alertBg=memory.getBool("pulse",true);
     }
     Serial.println(panel::marker);
-    Serial.printf("WS17 display=%s\n",frame==strip?"internal":"PSRAM");
+    Serial.printf("WS18 display=%s\n",frame==strip?"internal":"PSRAM");
     screen.boot=millis()-260;
     if(wifiOnly) panel::begin(screen,options,memory);
     else {
@@ -199,13 +200,13 @@ void setup() {
     rendered=millis();
     render(rendered);
     board::brightness(options.brightness);
-    Serial.println("WS17 ready");
+    Serial.println("WS18 ready");
 }
 void loop() {
     static uint32_t beat=0;
     if(millis()-beat>2500) {
         beat=millis();
-        Serial.printf("WS17 uptime=%lu psram=%u heap=%u page=%u link=%u rows=%lu\n",
+        Serial.printf("WS18 uptime=%lu psram=%u heap=%u page=%u link=%u rows=%lu\n",
             (unsigned long)beat,ESP.getPsramSize(),ESP.getFreeHeap(),unsigned(screen.page),unsigned(view.link),(unsigned long)screen.rows);
     }
     if(wifiOnly) panel::loop();
@@ -220,7 +221,7 @@ void loop() {
     bool down=board::touch(pt);
     uint32_t now=millis();
     auto old=screen.page;
-    bool pulse=screen.alertBg;
+    bool pulse=screen.alertBg, english=screen.english;
     bool released=screen.pressed;
     auto event=screen.input(view,down,pt,now);
     if(wifiOnly) {
@@ -232,6 +233,8 @@ void loop() {
         }
     } else {
         if(event.action!=dpf::Action::None && !dpf::request(event)) Serial.println("Kolejka BLE zajęta");
+        if(english!=screen.english && (!memoryOK || memory.putBool("english",screen.english)!=1))
+            Serial.println("Language changed for this session only");
         if(memoryOK && pulse!=screen.alertBg) memory.putBool("pulse",screen.alertBg);
         if(screen.wifiRequest){
             dpf::request({dpf::Action::Cancel});

@@ -51,9 +51,60 @@ Color blend(Color a,Color b,int amount) {
     return (((a>>11)*inv+(b>>11)*amount)/15<<11) |
         (((a>>5&63)*inv+(b>>5&63)*amount)/15<<5) | (((a&31)*inv+(b&31)*amount)/15);
 }
+struct Label {
+    const char *pl, *en;
+    const char* get(bool english) const { return english ? en : pl; }
+};
+// Shared telemetry and history use stable Polish strings in exported files.
+const char* displayText(bool english,const char* value) {
+    if(!english) return value;
+    static constexpr Label labels[]={
+        {"Szukam","Scanning"},
+        {"Wybierz BLE","Select BLE"},
+        {"Łączę","Connecting"},
+        {"Połączono","Connected"},
+        {"Ponawiam","Retrying"},
+        {"Błąd GATT","GATT error"},
+        {"Pauza","Paused"},
+        {"Wył.","Off"},
+        {"SD gotowa","SD ready"},
+        {"Brak SD","No SD"},
+        {"Błąd SD","SD error"},
+        {"Luki SD","SD gaps"},
+        {"W toku","Active"},
+        {"Reset km","Km reset"},
+        {"Przerwa?","Paused?"},
+        {"Brak danych","No data"},
+        {"Fragment","Partial"},
+        {"Panel na postoju","Parked mode"},
+        {"Błąd Wi-Fi. Wróć","Wi-Fi error. Go back"},
+        {"Anulowano","Cancelled"},
+        {"Błąd OTA","OTA error"},
+        {"obr/min","rpm"},
+        {"mg/skok","mg/stroke"},
+        {"Czekam","Waiting"},
+        {"Błąd ELM","ELM error"},
+        {"Odmowa","Denied"},
+        {"ECU czeka","Pending"},
+        {"Przepełnienie","Overflow"},
+        {"Inny ECU","Other ECU"},
+        {"Brak 7E8","No 7E8"},
+        {"Inne ID","Other ID"},
+        {"Długość","Length"},
+        {"Wiele ramek","Multi-frame"},
+        {"Zerwano BLE","BLE lost"},
+        {"Zakres","Range"},
+    };
+    for(const auto& l:labels) if(!strcmp(value,l.pl)) return l.en;
+    return value;
+}
+void decimalPoint(char* number,bool english) {
+    if(english) if(auto comma=strchr(number,',')) *comma='.';
+}
 struct Canvas {
     Color* frame;
     int top,bottom;
+    bool english;
     void box(int x,int y,int w,int h,Color color) {
         for (int j=y<top?top:y;j<bottom && j<y+h;++j) for (int i=x<0?0:x;i<240 && i<x+w;++i) frame[(j-top)*240+i]=color;
     }
@@ -131,11 +182,11 @@ struct Canvas {
         mid(120,215,"2.0 TDI",fade(780,muted),caption);
         int w=rise(800,720)*96/255;
         if(w>62){box(120-w,244,w-62,1,fade(700,red));box(182,244,w-62,1,fade(700,red));}
-        mid(120,235,"0.17 TEST",fade(850,white),small);
+        mid(120,235,"0.18 TEST",fade(850,white),small);
         roundBox(32,278,176,4,2,tile);
         int n=rise(120,2760)*176/255;
         if(n>4) roundBox(32,278,n,4,2,red);
-        mid(120,289,t<720?"Start systemu":t<1350?"Inicjalizacja DPF":linkText(v.link),muted,caption);
+        mid(120,289,t<720?(english?"Starting up":"Start systemu"):t<1350?(english?"Initializing DPF":"Inicjalizacja DPF"):displayText(english,linkText(v.link)),muted,caption);
     }
     void filter(Color accent,bool hot,int pulse,uint32_t now,int pct) {
         const Color edge=hot?rgb(255,97,88):rgb(152,165,184);
@@ -196,9 +247,9 @@ struct Canvas {
         case 4: bar(2,2,11,11);box(a+4,b+4,7,7,rgb(18,26,37));for(int j=0;j<3;j++)bar(j*4+3,0,1,15);break;
         case 5: bar(7,0,2,16);for(int j=0;j<8;j++){bar(3+j,4+j,2,1);bar(3+j,11-j,2,1);if(j<4){bar(8+j,j,2,1);bar(8+j,15-j,2,1);}}break;
         case 6: bar(2,4,12,11);bar(5,1,9,4);for(int j=0;j<3;j++)box(a+6+j*3,b+2,1,4,bg);break;
-        case 7: for(int j=0;j<3;j++){bar(2+j*2,2+j*4,11-4*j,2);bar(j*2,4+j*4,2,1);bar(13-j*2,4+j*4,2,1);}bar(7,13,2,2);break;
-        case 8: for(int j=0;j<11;j++)bar(3,j+2,11-abs(5-j)*2,1);break;
-        default: roundBox(a,b+3,16,10,5,tint);roundBox(a+8,b+5,6,6,3,bg);
+        case 7:
+            for(int j=0;j<3;j++){bar(0,2+j*5,15,1);bar(j==1?9:3,j*5,4,5);}
+            break;
         }
         text(x+29,y+12,label,white,caption,x+110);
     }
@@ -222,8 +273,25 @@ int slide(Page page) {
     for(int i=0;i<6;i++) if(carousel[i]==page) return i;
     return -1;
 }
-constexpr const char* menu[]={"Dane DPF","Silnik","Wtryski","Historia","Flagi ECU","Adapter BLE","Logi SD","Wi-Fi","DEMO","Tło alarmu"};
-constexpr const char* states[]={"BRAK DANYCH","NORMALNA","ZBLIŻA SIĘ","GRZANIE","WYPALANIE","WYPALANIE","PASYWNA?","PRZERWA?","RESET KM"};
+constexpr Label menu[]={
+        {"Dane DPF","DPF data"},
+        {"Silnik","Engine"},
+        {"Wtryski","Injectors"},
+        {"Historia","History"},
+        {"Flagi ECU","ECU flags"},
+        {"Adapter BLE","BLE adapter"},
+        {"Logi SD","SD logs"},
+        {"Ustawienia","Settings"}};
+constexpr Label states[]={
+        {"BRAK DANYCH","NO DATA"},
+        {"NORMALNA","NORMAL"},
+        {"ZBLIŻA SIĘ","NEAR LIMIT"},
+        {"GRZANIE","WARM-UP"},
+        {"WYPALANIE","REGEN"},
+        {"WYPALANIE","REGEN"},
+        {"PASYWNA?","PASSIVE?"},
+        {"PRZERWA?","PAUSED?"},
+        {"RESET KM","KM RESET"}};
 constexpr Color colors[]={muted,green,amber,red,red,red,blue,rgb(245,207,30),mint};
 constexpr Cmd flags[]={Cmd::Support80,Cmd::Status8B,Cmd::DirectVW,Cmd::RegenRaw,Cmd::RegenLevel,Cmd::RegenRequest,Cmd::RegenLock,Cmd::RegenDuration,Cmd::Interrupted,Cmd::Inhibited,Cmd::ServiceStatus,Cmd::RegenStats};
 }
@@ -257,13 +325,16 @@ Event Screen::input(const View& v,bool down,board::Point pt,uint32_t now) {
         else if(page==Page::Raw) index^=1;
         return {};
     }
-    if(page==Page::Menu && y>=42 && y<272 && (y-42)%46<40) {
-        int n=(y-42)/46*2+(x>=120);
-        if(n==9) alertBg=!alertBg;
-        else {
-            constexpr Page destinations[]={Page::Details,Page::Engine,Page::Inject,Page::History,
-                Page::Raw,Page::Adapters,Page::Log,Page::WifiAsk,Page::DemoAsk};
-            open(destinations[n]);
+    if(page==Page::Menu && y>=42 && y<226 && (y-42)%46<40) {
+        constexpr Page destinations[]={Page::Details,Page::Engine,Page::Inject,Page::History,
+            Page::Raw,Page::Adapters,Page::Log,Page::Settings};
+        open(destinations[(y-42)/46*2+(x>=120)]);
+    } else if(page==Page::Settings && x>=10 && x<230 && y>=46 && y<254 && (y-46)%52<40) {
+        switch((y-46)/52){
+        case 0: english=!english; break;
+        case 1: open(Page::WifiAsk); break;
+        case 2: alertBg=!alertBg; break;
+        case 3: open(Page::DemoAsk); break;
         }
     } else if(page==Page::Adapters) {
         if(y>=48 && y<224 && v.link==Link::Choose && unsigned((y-48)/44)<v.count) {
@@ -279,7 +350,7 @@ Event Screen::input(const View& v,bool down,board::Point pt,uint32_t now) {
     return {};
 }
 void Screen::draw(uint16_t* pixels,const View& v,uint32_t now,int top,int bottom) {
-    Canvas c{pixels,top,bottom};
+    Canvas c{pixels,top,bottom,english};
     const Monitor& m=v.monitor;
     if(page==Page::Boot && now-boot>=3100) open(Page::Main);
     Alert a=m.alert(now);
@@ -298,7 +369,8 @@ void Screen::draw(uint16_t* pixels,const View& v,uint32_t now,int top,int bottom
         int n=demo?m.data.get(metric).value:m.trials[slotOf(cmd)].result.value;
         if(fractional(metric)) decimal(num,sizeof num,n);
         else snprintf(num,sizeof num,"%d",n);
-        snprintf(buf,sizeof buf,"%s %s",num,unit(metric));
+        decimalPoint(num,english);
+        snprintf(buf,sizeof buf,"%s %s",num,displayText(english,unit(metric)));
     };
     auto stats=history.stats();
     if(page==Page::Main) {
@@ -309,16 +381,25 @@ void Screen::draw(uint16_t* pixels,const View& v,uint32_t now,int top,int bottom
         c.box(0,0,240,26,blend(base,bg,8));
         c.box(0,26,240,1,blend(base,white,2));
         c.roundBox(9,9,8,8,4,m.obdReady(now)?green:amber);
-        c.text(22,6,m.demo?"DEMO":m.obdReady(now)?"OBD2":linkText(v.link),white,tiny,92);
+        c.text(22,6,m.demo?"DEMO":m.obdReady(now)?"OBD2":displayText(english,linkText(v.link)),white,tiny,92);
         c.mid(120,6,"2.0 TDI",muted,tiny);
         if(m.validTrial(Cmd::Battery,now)){
             int n=(m.trials[slotOf(Cmd::Battery)].result.value+5)/10;
-            snprintf(buf,sizeof buf,"%d,%d V?",n/10,n%10);
+            snprintf(buf,sizeof buf,(english?"%d.%d V?":"%d,%d V?"),n/10,n%10);
         } else strcpy(buf,"— V");
         c.right(231,6,buf,white,tiny);
         c.filter(accent,hot,pulse,now,pct);
-        constexpr const char* labels[]={"BRAK DANYCH","NORMALNA PRACA","BLISKO PROGU","ROZGRZEWANIE","WYPALANIE AKTYWNE","WYPALANIE","PASYWNA?","PRZERWA?","RESET DYSTANSU"};
-        const char* statusLabel=v.link==Link::Choose?"WYBIERZ BLE":v.link==Link::Paused?"DOTKNIJ, ABY WZNOWIĆ":labels[unsigned(a)];
+        constexpr Label labels[]={
+        {"BRAK DANYCH","NO DATA"},
+        {"NORMALNA PRACA","NORMAL OPERATION"},
+        {"BLISKO PROGU","NEAR LIMIT"},
+        {"ROZGRZEWANIE","WARMING UP"},
+        {"WYPALANIE AKTYWNE","REGEN ACTIVE"},
+        {"WYPALANIE","REGEN"},
+        {"PASYWNA?","PASSIVE?"},
+        {"PRZERWA?","PAUSED?"},
+        {"RESET DYSTANSU","DISTANCE RESET"}};
+        const char* statusLabel=v.link==Link::Choose?(english?"SELECT BLE":"WYBIERZ BLE"):v.link==Link::Paused?(english?"TAP TO RESUME":"DOTKNIJ, ABY WZNOWIĆ"):labels[unsigned(a)].get(english);
         c.roundBox(33,162,174,23,11,accent);
         c.roundBox(34,163,172,21,10,hot?rgb(115,17,17):base);
         c.mid(120,166,statusLabel,hot?white:accent,caption);
@@ -329,7 +410,7 @@ void Screen::draw(uint16_t* pixels,const View& v,uint32_t now,int top,int bottom
         if(space) memmove(space,space+1,strlen(space));
         c.mid(176,199,buf,hot?rgb(255,98,94):white,digits.width(buf)>112?headline:digits);
         format(Cmd::Calc114F);
-        if(pct>=0 && strlen(buf)<22) strcat(buf," sadzy");
+        if(pct>=0 && strlen(buf)<22) strcat(buf,(english?" soot":" sadzy"));
         c.mid(64,237,buf,muted,caption);
         format(Cmd::DeltaP);
         snprintf(num,sizeof num,"ΔP %.23s",buf);
@@ -337,9 +418,9 @@ void Screen::draw(uint16_t* pixels,const View& v,uint32_t now,int top,int bottom
         c.roundBox(17,263,206,8,4,blend(base,white,2));
         if(pct>0) c.roundBox(17,263,206*pct/100,8,pct<4?0:4,accent);
         format(Cmd::RegenKm);
-        c.text(17,277,"Od ost. wypalania",muted,caption);
+        c.text(17,277,(english?"Since last regen":"Od ost. wypalania"),muted,caption);
         c.right(223,277,buf,white,caption);
-        c.text(10,300,m.demo?"Wyjdź":sd,!strcmp(sd,"CSV OFF")?muted:(!strcmp(sd,"SD OK")?mint:amber),tiny);
+        c.text(10,300,m.demo?(english?"Exit":"Wyjdź"):displayText(english,sd),!strcmp(sd,"CSV OFF")?muted:(!strcmp(sd,"SD OK")?mint:amber),tiny);
         c.right(230,300,"Menu  >",white,tiny);
         if(hot && alertBg) {
             for(int x:{0,238}) c.box(x,0,2,320,accent);
@@ -351,43 +432,65 @@ void Screen::draw(uint16_t* pixels,const View& v,uint32_t now,int top,int bottom
     if(page==Page::Wifi){
         c.mid(120,18,"Wi-Fi  /  CFFB",mint,normal);
         if(*digest){
-            c.mid(120,58,"Porównaj SHA-256",amber);
+            c.mid(120,58,(english?"Compare SHA-256":"Porównaj SHA-256"),amber);
             for(int i=0;i<4;i++){snprintf(buf,sizeof buf,"%.16s",digest+16*i);c.mid(120,96+i*28,buf,white);}
-            c.button(6,264,108,"Anuluj");c.button(124,264,108,"Zatwierdź",amber);
+            c.button(6,264,108,(english?"Cancel":"Anuluj"));c.button(124,264,108,(english?"Confirm":"Zatwierdź"),amber);
         } else {
-            c.mid(120,54,status,amber);
+            c.mid(120,54,displayText(english,status),amber);
             c.mid(120,94,apName,white,normal);
-            c.mid(120,124,"Hasło bez spacji",muted);
+            c.mid(120,124,(english?"Password (no spaces)":"Hasło bez spacji"),muted);
             snprintf(buf,sizeof buf,"%.4s %.4s",password,strlen(password)==8?password+4:"");
             c.mid(120,146,buf,white,digits);
             c.mid(120,198,"192.168.4.1",mint,normal);
-            c.button(10,264,220,"Wróć do pomiarów");
+            c.button(10,264,220,(english?"Resume readings":"Wróć do pomiarów"));
         }
         return;
     }
-    const char* title=page==Page::Menu?"Menu":page==Page::DemoAsk?"DEMO":menu[unsigned(page)-unsigned(Page::Details)];
+    const char* title=page==Page::Menu?"Menu":page==Page::DemoAsk?"DEMO":
+        page==Page::Settings?(english?"Settings":"Ustawienia"):menu[unsigned(page)-unsigned(Page::Details)].get(english);
     c.text(10,7,title,white,normal);
-    c.right(231,10,states[unsigned(a)],hot?white:accent);
+    c.right(231,10,states[unsigned(a)].get(english),hot?white:accent);
     c.box(10,34,220,2,accent);
     c.button(5,275,70,"DPF"); c.button(165,275,70,"Menu");
     if(slide(page)>0 && page!=Page::Raw && page!=Page::History) c.dots(slide(page),accent);
     if(page==Page::Menu){
-        for(int i=0;i<10;i++) c.menuTile(i,i==9?(alertBg?"Tło TAK":"Tło NIE"):menu[i],i==9?amber:accent);
-        c.mid(120,286,"0.17",muted);
+        for(int i=0;i<8;i++) c.menuTile(i,menu[i].get(english),accent);
+        c.mid(120,241,"DPF Monitor  0.18 TEST",muted,caption);
+    } else if(page==Page::Settings){
+        c.button(10,46,220,english?"Language: English / PL":"Język: Polski / EN");
+        c.button(10,98,220,english?"Wi-Fi panel":"Panel Wi-Fi");
+        c.button(10,150,220,english?(alertBg?"Flashing screen: ON":"Flashing screen: OFF"):
+                                    (alertBg?"Miganie ekranu: TAK":"Miganie ekranu: NIE"),amber);
+        c.button(10,202,220,"DEMO");
     } else if(page==Page::Details || page==Page::Engine){
         bool engine=page==Page::Engine;
-        constexpr const char* labels[]={"Sadza obl.","Zmierzona","Przed DPF","Za DPF","Różnica","Popiół","Od reg.","Czas"};
-        constexpr const char* motor[]={"Olej?","Turbina?","Dolot?","Napięcie?","MAP?","Atmosfera?"};
+        constexpr Label labels[]={
+        {"Sadza obl.","Calc. soot"},
+        {"Zmierzona","Measured"},
+        {"Przed DPF","DPF inlet"},
+        {"Za DPF","DPF outlet"},
+        {"Różnica","Pressure diff."},
+        {"Popiół","Oil ash"},
+        {"Od reg.","Since regen"},
+        {"Czas","Time"}};
+        constexpr Label motor[]={
+        {"Olej?","Oil?"},
+        {"Turbina?","Turbo?"},
+        {"Dolot?","Intake?"},
+        {"Napięcie?","Voltage?"},
+        {"MAP?","MAP?"},
+        {"Atmosfera?","Ambient?"}};
         for(int i=0;i<(engine?6:8);i++) {
-            format(engine?Cmd(dpf::index(Cmd::Oil)+i):batch[i]); c.pair(39+29*i,engine?motor[i]:labels[i],buf);
+            format(engine?Cmd(dpf::index(Cmd::Oil)+i):batch[i]); c.pair(39+29*i,engine?motor[i].get(english):labels[i].get(english),buf);
         }
         if(engine) for(int i=0;i<2;i++){
             auto metric=i?Metric::Coolant:Metric::Rpm;
             valueText(num,sizeof num,m.data,metric,now);
-            snprintf(buf,sizeof buf,"%s %s",num,unit(metric));c.pair(213+29*i,i?"Płyn":"Obroty",buf);
+            decimalPoint(num,english);
+            snprintf(buf,sizeof buf,"%s %s",num,displayText(english,unit(metric)));c.pair(213+29*i,i?(english?"Coolant":"Płyn"):(english?"Engine speed":"Obroty"),buf);
         }
     } else if(page==Page::Inject){
-        c.mid(120,45,"Korekty do weryfikacji",amber);
+        c.mid(120,45,(english?"Corrections unverified":"Korekty do weryfikacji"),amber);
         for(int i=0;i<4;i++){
             int y=72+49*i;
             Cmd cmd=Cmd(dpf::index(Cmd::Cyl1)+i);
@@ -403,11 +506,12 @@ void Screen::draw(uint16_t* pixels,const View& v,uint32_t now,int top,int bottom
             c.box(119,y+20,2,12,white);
         }
     } else if(page==Page::History) {
-        if(stats.completed) snprintf(buf,sizeof buf,"Śr. %d km / %d min",stats.avgKm,stats.avgSec/60);
-        else strcpy(buf,"Brak pełnych cykli");
+        if(stats.completed) snprintf(buf,sizeof buf,(english?"Avg. %d km / %d min":"Śr. %d km / %d min"),stats.avgKm,stats.avgSec/60);
+        else strcpy(buf,(english?"No complete cycles":"Brak pełnych cykli"));
         c.mid(120,43,buf,mint);
         if(stats.rate!=-1){
             decimal(num,sizeof num,stats.rate);
+            decimalPoint(num,english);
             if(stats.remaining>=0) snprintf(buf,sizeof buf,"%.16s g/100 km   ~%d km",num,stats.remaining);
             else snprintf(buf,sizeof buf,"%s g / 100 km",num);
             c.mid(120,65,buf,muted,caption);
@@ -416,36 +520,45 @@ void Screen::draw(uint16_t* pixels,const View& v,uint32_t now,int top,int bottom
             auto &e=history.book.items[index*5+i];
             if(e.km<0) strcpy(num,"—");else snprintf(num,sizeof num,"%d",e.km);
             snprintf(buf,sizeof buf,"%s km %lu:%02lu",num,(unsigned long)e.seconds/60,(unsigned long)e.seconds%60);
-            c.pair(92+34*i,reason(e.end),buf);
+            c.pair(92+34*i,displayText(english,reason(e.end)),buf);
         }
-        c.roundBox(81,275,78,40,8,tile); c.mid(120,279,"Dalej",mint,caption);
+        c.roundBox(81,275,78,40,8,tile); c.mid(120,279,(english?"Next":"Dalej"),mint,caption);
         c.dots(slide(page),accent);
     } else if(page==Page::Raw) {
-        c.mid(120,43,"Alarm wg EGT i dotrysku",amber);
+        c.mid(120,43,(english?"EGT + post-injection":"Alarm wg EGT i dotrysku"),amber);
         for(int i=0;i<6;i++){
             Cmd cmd=flags[6*index+i];auto &e=m.trials[slotOf(cmd)];
-            if(e.cmd==cmd && m.streaming && (cmd==Cmd::Support80 || now-e.when<35000)) outcome(buf,sizeof buf,e);else strcpy(buf,"—");
+            if(e.cmd==cmd && m.streaming && (cmd==Cmd::Support80 || now-e.when<35000)) {
+                if(english && e.result.status!=Status::Ok) {
+                    auto label=displayText(true,description(e.result.status));
+                    if(e.result.nrc) snprintf(buf,sizeof buf,"%s %02X",label,unsigned(e.result.nrc));
+                    else snprintf(buf,sizeof buf,"%s",label);
+                } else {
+                    outcome(buf,sizeof buf,e);
+                    decimalPoint(buf,english);
+                }
+            } else strcpy(buf,"—");
             c.text(10,76+i*32,command(cmd),muted);
             c.text(78,76+i*32,buf,white,small,239);
         }
-        c.roundBox(81,275,78,40,8,tile); c.mid(120,279,"Dalej",mint,caption);
+        c.roundBox(81,275,78,40,8,tile); c.mid(120,279,(english?"Next":"Dalej"),mint,caption);
         c.dots(slide(page),accent);
     } else if(page==Page::Adapters){
         if(v.link==Link::Choose) for(unsigned i=0;i<v.count && i<slots;i++){
             snprintf(buf,sizeof buf,"%s %04X  %d dBm",v.choices[i].ios?"iOS":"Vgate",unsigned(v.choices[i].tag),v.choices[i].rssi);
             c.button(10,48+i*44,220,buf);
-        } else c.mid(120,94,linkText(v.link),white,normal);
-        c.button(10,229,220,v.link==Link::Paused?"Wznów":"Zapomnij i skanuj",amber);
+        } else c.mid(120,94,displayText(english,linkText(v.link)),white,normal);
+        c.button(10,229,220,v.link==Link::Paused?(english?"Resume":"Wznów"):(english?"Forget and scan":"Zapomnij i skanuj"),amber);
     } else if(page==Page::Log){
-        c.mid(120,48,sd,amber,normal);c.mid(120,82,!strcmp(sd,"CSV OFF")?"Włącz w panelu Wi-Fi":path,muted);
-        snprintf(buf,sizeof buf,"%lu",(unsigned long)rows);c.pair(109,"Wiersze",buf);
-        if(rows) snprintf(buf,sizeof buf,"%lu s temu",(unsigned long)(now-lastWrite)/1000);else strcpy(buf,"—");
-        c.pair(143,"Zapis",buf);snprintf(buf,sizeof buf,"%u,%u /s",m.rate10/10,m.rate10%10);c.pair(177,"Zapytania",m.streaming?buf:linkText(v.link));
-        c.button(10,226,220,m.streaming?"Zatrzymaj AUTO":"Wznów AUTO",amber);
+        c.mid(120,48,displayText(english,sd),amber,normal);c.mid(120,82,!strcmp(sd,"CSV OFF")?(english?"Enable via Wi-Fi":"Włącz w panelu Wi-Fi"):path,muted);
+        snprintf(buf,sizeof buf,"%lu",(unsigned long)rows);c.pair(109,(english?"Rows":"Wiersze"),buf);
+        if(rows) snprintf(buf,sizeof buf,(english?"%lu s ago":"%lu s temu"),(unsigned long)(now-lastWrite)/1000);else strcpy(buf,"—");
+        c.pair(143,(english?"Last write":"Zapis"),buf);snprintf(buf,sizeof buf,(english?"%u.%u /s":"%u,%u /s"),m.rate10/10,m.rate10%10);c.pair(177,(english?"Requests":"Zapytania"),m.streaming?buf:displayText(english,linkText(v.link)));
+        c.button(10,226,220,m.streaming?(english?"Stop AUTO":"Zatrzymaj AUTO"):(english?"Resume AUTO":"Wznów AUTO"),amber);
     } else {
-        c.mid(120,85,"Zatrzymać pomiary",white,normal);
-        c.mid(120,113,"i zapis CSV?",white,normal);
-        c.button(10,201,220,page==Page::DemoAsk?"Włącz DEMO":"Uruchom Wi-Fi",amber);
+        c.mid(120,85,(english?"Stop readings":"Zatrzymać pomiary"),white,normal);
+        c.mid(120,113,(english?"and CSV logging?":"i zapis CSV?"),white,normal);
+        c.button(10,201,220,page==Page::DemoAsk?(english?"Start DEMO":"Włącz DEMO"):(english?"Start Wi-Fi":"Uruchom Wi-Fi"),amber);
     }
 }
 }

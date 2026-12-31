@@ -4,12 +4,12 @@
 #include "core/history.h"
 #include "board.h"
 namespace ui {
-enum class Page { Boot, Main, Menu, Details, Engine, Inject, History, Raw, Adapters, Log, WifiAsk, Wifi, DemoAsk };
+enum class Page { Boot, Main, Menu, Details, Engine, Inject, History, Raw, Adapters, Log, WifiAsk, Wifi, Settings, DemoAsk };
 struct Screen {
     Page page=Page::Boot;
     dpf::History history;
     uint32_t boot=0, seen=0, rows=0, lastWrite=0;
-    bool pressed=false, wifiRequest=false, alertBg=true;
+    bool pressed=false, wifiRequest=false, alertBg=true, english=false;
     board::Point start{}, last{};
     unsigned index=0;
     char path[32]{};
