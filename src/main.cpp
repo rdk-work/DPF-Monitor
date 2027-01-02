@@ -2,6 +2,7 @@
 #include <initializer_list>
 #include <Arduino.h>
 #include <SD.h>
+#include <errno.h>
 #include <SPI.h>
 #include <Preferences.h>
 #include <WiFi.h>
@@ -74,12 +75,28 @@ void saveJournal() {
         Serial.println("Blad zapisu historii");
 }
 // The foreground loop owns the SPI bus shared by ST7789 and SD.
+bool mountStorage(uint32_t speed){
+    if(tried) SD.end();
+    tried=true;
+    attempt=millis();
+    if(!SD.begin(board::sdCs,SPI,speed,"/sd",5,false)) screen.sd="Brak SD";
+    else if(!panel::ensureLogDir(SD)) screen.sd="SD folder";
+    else { screen.sd="SD gotowa"; return true; }
+    Serial.printf("SD mount=%s\n",screen.sd);
+    return false;
+}
 void mountCard() {
     if(ready || (tried && millis()-attempt<15000)) return;
-    if(tried) SD.end();
-    tried=true;attempt=millis();
-    ready=SD.begin(board::sdCs,SPI,10000000,"/sd",5,false);
-    screen.sd=ready?"SD gotowa":"Brak SD";
+    ready=mountStorage(4000000);
+}
+panel::GapNotice gapNotice;
+unsigned logNumber=0;
+template<size_t N> bool allocateLog(char (&path)[N],const char* prefix){
+    static_assert(N>=panel::logPathSize);
+    if(!panel::nextLog(SD,path,N,prefix,logNumber)) return false;
+    if(memoryOK && memory.putUInt("logSeq",logNumber)!=sizeof logNumber)
+        Serial.println("Log counter not saved");
+    return true;
 }
 bool csvEnabled=false, fullRaw=false;
 char rawPath[24],ecuPath[24],regPath[24];
@@ -90,24 +107,36 @@ uint32_t sampled;
 constexpr unsigned capacity=300;
 const char rawHeader[]="ms;start_ms;profil;zapytanie;raw;wynik;status;tryb;alarm_temp;czas_ms;max_dC;alarm_dpf\n";
 
-void appendLog(char* path,const char* prefix,const char* hdr,const char* row,bool pre=false){
+// Reopen a newly created file to avoid the ESP32 cached pre-create stat.
+File openLog(const char* path,bool first,size_t& previousSize){
+    previousSize=0;
+    if(!*path || SD.exists(path)==first) return {};
+    if(first){
+        auto created=SD.open(path,FILE_APPEND);
+        if(!created) return {};
+        created.close();
+    }
+    auto file=SD.open(path,FILE_APPEND);
+    if(!file) return {};
+    previousSize=file.size();
+    if((previousSize==0)!=first){
+        file.close();
+        return {};
+    }
+    return file;
+}
+template<size_t N> void appendLog(char (&path)[N],const char* prefix,const char* hdr,const char* row,bool pre=false){
     if(!ready){gap=true;return;}
     bool first=!*path;
-    if(first){
-        for(int i=0;i<16;++i){
-            snprintf(path,18,"/%s_%08lX.csv",prefix,(unsigned long)esp_random());
-            if(!SD.exists(path)) break;
-            path[0]=0;
-        }
-    }
-    File f;
-    if(*path) f=SD.open(path,FILE_APPEND);
-    size_t expected=f?f.size():0;
+    if(first) allocateLog(path,prefix);
+    size_t expected=0;
+    File f=openLog(path,first,expected);
+    const char* error=f?"SD zapis":"SD plik";
     auto put=[&](const char* text){
         expected+=strlen(text);
         return f.print(text)==strlen(text) && !f.getWriteError();
     };
-    bool ok=f && (first?(f.size()==0 && put(hdr)):f.size()>0);
+    bool ok=f && (!first || put(hdr));
     unsigned rows=1;
     if(pre) for(unsigned i=used;ok && i>0;--i){
         auto& old=history[(head+capacity-i)%capacity];
@@ -117,20 +146,68 @@ void appendLog(char* path,const char* prefix,const char* hdr,const char* row,boo
     if(f){f.flush();ok=ok && !f.getWriteError();f.close();}
     // Check the persisted length too. Buffered writes can report success on a full volume.
     if(ok){
+        error="SD kontrola";
         auto check=SD.open(path,FILE_READ);
         ok=check && check.size()==expected;
         check.close();
     }
     if(!ok){
-        screen.sd="Błąd SD";gap=true;ready=false;attempt=millis();
+        Serial.printf("CSV %s error=%s expected=%u errno=%d\n",path,error,unsigned(expected),errno);
+        screen.sd=error;gap=true;ready=false;attempt=millis();
         *screen.path=*rawPath=*ecuPath=*regPath=0;
         return;
     }
     screen.rows+=rows;screen.lastWrite=millis();
-    screen.sd=(gap || dpf::lostCsv())?"Luki SD":"SD OK";
+    screen.sd=gapNotice.afterWrite(screen.lastWrite,gap,dpf::lostCsv())?"Luki SD":"SD OK";
+    gap=false;
+}
+// Save an explicit scan even when continuous trip logging is off.
+void serviceReport(){
+    static uint32_t saved=0;
+    static char label[22]{};
+    if(view.scanning || !view.reportId){screen.archived=0;screen.report="";return;}
+    if(!view.reportId || view.reportId==saved) return;
+    saved=view.reportId;
+    panel::lastScan.copy(view);
+    const bool backup=memoryOK && memory.putBytes("lastDtc24",&panel::lastScan,sizeof panel::lastScan)==sizeof panel::lastScan;
+    screen.report=backup?"SD !  Wi-Fi OK":"SD !  Wi-Fi !";
+    // A previous trip log error must not suppress a requested scan report.
+    for(unsigned retry=0;retry<2;retry++){
+        if(!ready) ready=mountStorage(retry?1000000:4000000);
+        if(!ready) continue;
+        char name[panel::logPathSize]{};
+        if(!allocateLog(name,"DTC")) return;
+        size_t expected=0;
+        File f=openLog(name,true,expected);
+        bool ok=bool(f);
+        if(ok){
+            const bool rendered=panel::lastScan.csv([&](const char* row){
+                if(!ok) return;
+                expected+=strlen(row);
+                ok=f.print(row)==strlen(row) && !f.getWriteError();
+            });
+            f.flush();
+            ok=ok && rendered && !f.getWriteError();
+        }
+        if(f) f.close();
+        File verify=SD.open(name,FILE_READ);
+        ok=ok && verify && expected && verify.size()==expected;
+        if(verify) verify.close();
+        if(ok){
+            snprintf(label,sizeof label,"%.12s",name+sizeof(panel::logDir));
+            screen.archived=view.reportId;
+            screen.report=label;
+            return;
+        }
+        ready=false;
+        Serial.printf("DTC %s write failed expected=%u errno=%d\n",name,unsigned(expected),errno);
+        screen.sd="SD !";
+        attempt=millis();
+    }
 }
 void serviceCsv() {
     if(!csvEnabled) return;
+    if(!strcmp(screen.sd,"Luki SD") && !gapNotice.active(millis())) screen.sd="SD OK";
     mountCard();
     dpf::CsvLine line;
     if(dpf::readCsv(line)){
@@ -164,7 +241,6 @@ void setup() {
     Serial.begin(115200);
     wifiOnly=wifiBoot==0x29667011 && esp_reset_reason()==ESP_RST_SW;
     wifiBoot=0;
-    Serial.printf("WS18 reset=%d\n",int(esp_reset_reason()));
     board::begin();
     frame=(uint16_t*)ps_malloc(board::width*board::height*sizeof(uint16_t));
     if(!frame) frame=strip;
@@ -178,11 +254,11 @@ void setup() {
         if(memory.getBytesLength("journal")==sizeof book) memory.getBytes("journal",&book,sizeof book);
         if(!book.valid()) book={};
         if(book.recover()) saveJournal();
+        logNumber=memory.getUInt("logSeq",0);
         screen.english=memory.getBool("english",false);
         screen.alertBg=memory.getBool("pulse",true);
     }
     Serial.println(panel::marker);
-    Serial.printf("WS18 display=%s\n",frame==strip?"internal":"PSRAM");
     screen.boot=millis()-260;
     if(wifiOnly) panel::begin(screen,options,memory);
     else {
@@ -200,20 +276,15 @@ void setup() {
     rendered=millis();
     render(rendered);
     board::brightness(options.brightness);
-    Serial.println("WS18 ready");
+    Serial.println("WS31 ready");
 }
 void loop() {
-    static uint32_t beat=0;
-    if(millis()-beat>2500) {
-        beat=millis();
-        Serial.printf("WS18 uptime=%lu psram=%u heap=%u page=%u link=%u rows=%lu\n",
-            (unsigned long)beat,ESP.getPsramSize(),ESP.getFreeHeap(),unsigned(screen.page),unsigned(view.link),(unsigned long)screen.rows);
-    }
     if(wifiOnly) panel::loop();
     else {
         dpf::setFocus(screen.page==ui::Page::Engine?dpf::Focus::Engine:
             screen.page==ui::Page::Inject?dpf::Focus::Inject:dpf::Focus::Dashboard);
         dpf::readView(view);
+        serviceReport();
         serviceCsv();
         if(screen.history.update(view.monitor,millis())) saveJournal();
     }
@@ -236,7 +307,7 @@ void loop() {
         if(english!=screen.english && (!memoryOK || memory.putBool("english",screen.english)!=1))
             Serial.println("Language changed for this session only");
         if(memoryOK && pulse!=screen.alertBg) memory.putBool("pulse",screen.alertBg);
-        if(screen.wifiRequest){
+        if(screen.wifiRequest && !view.scanning){
             dpf::request({dpf::Action::Cancel});
             for(int i=0;i<33;i++) {serviceCsv();delay(2);}
             if(screen.history.book.recover()) saveJournal();

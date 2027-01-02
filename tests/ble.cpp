@@ -1,6 +1,7 @@
 // Test connection loss and recovery.
 // Run the actual BLE worker against a simulated scanner, GATT and ELM.
 #include "ble/transport.h"
+#include "core/report.h"
 #include "Arduino.h"
 #include "NimBLEDevice.h"
 #include "Preferences.h"
@@ -15,7 +16,7 @@ void vTaskDelay(uint32_t duration) {
     static size_t sent=0;
     static View v;
     clockMs+=duration;
-    if (clockMs>110000) { printf("timeout, step %u\n",step); exit(1); }
+    if (clockMs>130000) { printf("timeout, step %u\n",step); exit(1); }
     if (!readView(v)) return;
     auto& m=v.monitor;
     if (hotTest) {
@@ -36,7 +37,7 @@ void vTaskDelay(uint32_t duration) {
             }
         }
         if (!step && samples>=4) {
-            CHECK(m.streaming && m.profile==Profile::Cffb && v.saved);
+            CHECK(m.streaming && m.profile==Profile::Dpf && v.saved);
             CHECK(m.heat(clockMs)==Heat::Hot);
             clientStub.disconnect();
             step=1;
@@ -72,7 +73,7 @@ void vTaskDelay(uint32_t duration) {
         CHECK(v.fallback && !nvs.empty() && v.saved);
         CHECK(m.data.get(Metric::Rpm).value==1000 && m.data.get(Metric::Coolant).value==50);
         for (auto& s:writes) CHECK(s.substr(0,2)!="22");
-        CHECK(request({Action::ProfileCffb}));
+        CHECK(request({Action::ProfileDpf}));
         ++step;
     } else if (step==4 && v.link==Link::Choose) {
         CHECK(v.count==2 && v.saved);
@@ -80,9 +81,40 @@ void vTaskDelay(uint32_t duration) {
         CHECK(request({Action::Select,1,v.generation}));
         ++step;
     } else if (step==5 && m.obdReady(clockMs)) {
-        CHECK(!v.fallback && m.profile==Profile::Cffb);
+        CHECK(!v.fallback && m.profile==Profile::Dpf);
+        for(auto& c:writes) CHECK(c!="03" && c!="07");
+        CHECK(request({Action::ReadDtc}));
+        step=55;
+    } else if(step==55 && v.scannedAt && !v.scanning){
+        CHECK(v.faults[0].status==Status::Ok && v.faults[0].count==3 && v.faults[0].codes[1]==0x2453);
+        CHECK(v.faults[1].status==Status::Ok && v.faults[1].count==0);
+        unsigned scans=0;
+        for(auto& c:writes) if(c=="03" || c=="07") ++scans;
+        CHECK(scans==2);
+        CHECK(v.faults[2].status==Status::Ok && v.faults[3].count==1 && v.faults[4].status==Status::NoData);
+        CHECK(v.snapshot[1].value==0x2002);
+        CHECK(request({Action::ClearDtc,0,v.reportId}));
+        step=56;
+    } else if(step==56 && !v.scanning && v.clearResult==Status::Range){
+        for(auto& c:writes) CHECK(c!="04" && c!="14FFFFFF");
+        stoppedMotor=true;
+        CHECK(request({Action::ClearDtc,0,v.reportId}));
+        step=57;
+    } else if(step==57 && !v.scanning && v.clearResult==Status::Ok){
+        stoppedMotor=false;
+        unsigned clears=0;
+        for(auto& c:writes) if(c=="04") ++clears;
+        CHECK(clears==1 && v.faults[3].count==1);
+        stoppedMotor=true;
+        CHECK(request({Action::ClearDtc,2,v.reportId}));
+        step=58;
+    } else if(step==58 && !v.scanning && v.clearResult==Status::Ok && v.reportId==4){
+        stoppedMotor=false;
+        unsigned clears=0;
+        for(auto& c:writes) if(c=="14FFFFFF") ++clears;
+        CHECK(clears==1 && v.faults[3].count==1);
         CHECK(request({Action::Batch}));
-        ++step;
+        step=6;
     } else if (step==6 && m.trials[slotOf(Cmd::RegenTime)].cmd!=Cmd::None) {
         CHECK(m.trials[0].result.value==100 && m.trials[slotOf(Cmd::Inlet)].result.nrc==0x31);
         CHECK(!m.data.get(Metric::Calculated).valid);
@@ -90,11 +122,11 @@ void vTaskDelay(uint32_t duration) {
         ++step;
     } else if (step==7 && clockMs-since>4000) {
         unsigned dids=0;
-        for (auto& s:writes) if (s.substr(0,2)=="22") ++dids;
+        for (auto& s:writes) if (s.substr(0,2)=="22" && s!="222A26") ++dids;
         CHECK(dids==8);
         CHECK(m.trials[1].cmd==Cmd::None && m.trials[3].cmd==Cmd::None);
         CHECK(!m.verifying);
-        CHECK(Serial.text.find("PROBA")!=std::string::npos);
+        CHECK(Serial.text.empty());
         CHECK(Serial.text.find(ads.back().addr)==std::string::npos);
         CHECK(request({Action::Stream}));
         step=50;
@@ -116,14 +148,33 @@ void vTaskDelay(uint32_t duration) {
             if (strstr(line.text,";2210FF;7E8 03 7F 22 31;")) got=true;
         }
         CHECK(got && obd && vw && !lostCsv());
+        rejectFlow=true;
+        CHECK(request({Action::ReadDtc}));
+        step=61;
+    } else if(step==61 && v.link==Link::Retry){
+        CHECK(!v.scanning && v.failure==Status::AdapterError && v.reportId);
+        ScanReport snapshot;
+        snapshot.copy(v);
+        std::string csv;
+        CHECK(snapshot.csv([&](const char* s){csv+=s;}));
+        CHECK(csv.find(";scan_failure;")!=std::string::npos && csv.find(";uds_gear;SKIPPED;")!=std::string::npos);
+        rejectFlow=false;
         step=7;
-        clientStub.disconnect();
+        CHECK(!clientStub.online);
         ads.erase(ads.begin(),ads.end()-1);
         ++step;
-    } else if (step==8 && v.link==Link::Retry) {
+    }
+    if (step==8 && v.link==Link::Retry) {
         CHECK(!m.data.get(Metric::Rpm).valid && !m.demo);
         ++step;
     } else if (step==9 && m.obdReady(clockMs)) {
+        dropOnce=true;
+        CHECK(request({Action::ReadDtc}));
+        step=62;
+    } else if(step==62 && v.link==Link::Retry){
+        CHECK(v.failure==Status::Timeout && !v.scanning);
+    } else if(step==62 && m.obdReady(clockMs) && !v.scanning && !v.reportId){
+        step=9;
         noEcu=true;
         ++step;
     } else if (step==10 && v.link==Link::Paused) {

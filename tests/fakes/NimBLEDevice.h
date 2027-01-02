@@ -1,5 +1,6 @@
 // Simulate BLE scanning and GATT traffic.
 #pragma once
+inline bool stoppedMotor=false;
 #include "Arduino.h"
 struct NimBLEUUID {
     int code;
@@ -47,6 +48,7 @@ struct NimBLERemoteCharacteristic {
 };
 inline bool hotTest=false;
 inline NimBLERemoteCharacteristic vgate{true,false},rx{true,false},tx{false,false};
+inline bool rejectFlow=false, dropOnce=false;
 inline bool NimBLERemoteCharacteristic::writeValue(const uint8_t* p,size_t n,bool ack) {
     if (!ack || !write || !n || p[n-1]!='\r') abort();
     std::string cmd(reinterpret_cast<const char*>(p),n-1);
@@ -54,12 +56,23 @@ inline bool NimBLERemoteCharacteristic::writeValue(const uint8_t* p,size_t n,boo
     auto* source=this==&tx?&rx:&vgate;
     if (!source->handler) abort();
     std::string reply=cmd.substr(0,2)=="AT"?"OK":noEcu?"NO DATA":
+        cmd=="0101"?"7E8 06 41 01 83 00 00 00":
+        cmd=="020200"?"7E8 05 42 02 00 20 02":
+        cmd=="0A"?"7E8 02 4A 00":
+        cmd=="14FFFFFF"?"7E8 01 54":
+        cmd=="04"?"7E8 01 44":
+        cmd=="19020D"?(writes.at(writes.size()-2)=="ATSH7E1"?"NO DATA":"7E8 07 59 02 FF 91 23 12 09"):
+        cmd=="03"?"7E8 10 08 43 03 20 02 24 53\r7E8 21 04 01":
+        cmd=="07"?"7E8 02 47 00":
         cmd=="010C"?"7E8 04 41 0C 0F A0":cmd=="0105"?"7E8 03 41 05 5A":
         hotTest && cmd=="2211B2"?"7E8 05 62 11 B2 1C 40":
         cmd=="0180"?"7E8 06 41 80 00 20 00 00":
         cmd=="018B"?"7E8 10 09 41 8B 03 03 00 00\r7E8 21 00 00 00":
         cmd=="229D63"?"7E8 10 0A 62 9D 63 03 01 44\r7E8 21 00 01 00 20 55 55 55":
         cmd=="22114F"?"7E8 05 62 11 4F 00 64":"7E8 03 7F 22 31";
+    if(cmd=="19020D" && dropOnce){ dropOnce=false;return true; }
+    if(cmd=="ATSH7DF" && rejectFlow) reply="?";
+    if(cmd=="010C" && stoppedMotor) reply="7E8 04 41 0C 00 00";
     reply=cmd+"\r"+reply+"\r>";
     auto* bytes=reinterpret_cast<uint8_t*>(reply.data());
     source->handler(source,bytes,4,true);

@@ -49,4 +49,12 @@ The early warning draws on [the v-cu project](https://github.com/v-cu/dpf-load-m
 
 ## Engine readings and updates
 
-Oil, turbo temperature, intake and voltage readings follow [v-cu/can_dpf.c](https://github.com/v-cu/dpf-load-monitor-wide/blob/main/firmware/main/can_dpf.c). Mapping MAP and atmospheric pressure to 0B and 33 in the F4xx range remains unverified on CFFB. The monitor uses read service 22 and selected OBD queries. [ESP-IDF OTA](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/system/ota.html) updates the display firmware only. It never writes to the ECU.
+Oil, turbo temperature, intake and voltage readings follow [v-cu/can_dpf.c](https://github.com/v-cu/dpf-load-monitor-wide/blob/main/firmware/main/can_dpf.c). Mapping MAP and atmospheric pressure to 0B and 33 in the F4xx range remains unverified on CFFB. The monitor uses read service 22 and selected OBD queries. [ESP-IDF OTA](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/system/ota.html) updates the display firmware only. Waveshare 0.24 also supports confirmed fault clearing as documented in the quick start.
+
+## Engine fault viewer
+
+The [ELM327L datasheet](https://www.elmelectronics.com/wp-content/uploads/2017/04/ELM327L_DSB.pdf#page=36) describes CAN trouble code counts and encoding. See also the [SAE P-code list](https://bmwtechinfo.bmwgroup.com/sib_attachments/B123214_SAE_P-Code_List.pdf) for code definitions. Short English and Polish labels are stored in src/s3/faults.inc.
+
+## Waveshare 0.24 scan
+
+See [OBD service and PID tables](https://python-obd.readthedocs.io/en/latest/Command%20Tables/) and [UDS client services](https://udsoncan.readthedocs.io/en/latest/udsoncan/client.html). The adapter uses automatic ISO-TP flow control. Code clearing is limited to physical addresses 7E0 and 7E1.

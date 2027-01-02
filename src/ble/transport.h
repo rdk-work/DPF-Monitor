@@ -7,7 +7,7 @@ void setFocus(Focus f);
 struct CsvLine { bool changed; char text[192]; };
 bool readCsv(CsvLine& line);
 unsigned lostCsv();
-void startBle(bool automaticCffb=false, Settings settings={}, bool quick=false, bool logging=false);
+void startBle(bool automaticDpf=false, Settings settings={}, bool quick=false, bool logging=false);
 bool readView(View& view);
 bool request(Event event);
 } // namespace dpf

@@ -18,13 +18,15 @@ int hexDigit(char c) {
 // Strictly bounded ISO-TP for short direct ECU probes, ATH1 / DLC off.
 // ELM handles flow control. Never join replies across prompts or ECU IDs.
 struct DirectFrames {
-    uint8_t bytes[13]{};
+    uint8_t bytes[3+4*DtcList::capacity]{};
+    unsigned received=0, seq=1;
     unsigned length=0;
     char first[20]{};
-    Result read(Cmd cmd,const char* line,unsigned n) {
+    Result read(Cmd cmd,const char* line,unsigned n,DtcList* codes) {
         Result r;
         if (n<5 || n>19 || !(n&1)) return {Status::Length};
-        if (strncmp(line,"7E8",3)) return {Status::WrongEcu};
+        const bool gear=cmd==Cmd::UdsGear || cmd==Cmd::ClearGear || cmd==Cmd::ClearObdGear;
+        if(!broadcast(cmd) && strncmp(line,gear?"7E9":"7E8",3)) return {Status::WrongEcu};
         uint8_t frame[8]{};
         const unsigned count=(n-3)/2;
         for (unsigned i=0;i<count;++i) {
@@ -33,16 +35,20 @@ struct DirectFrames {
             frame[i]=uint8_t(a*16+b);
         }
         if (*first) {
-            if (frame[0]!=0x21) return {Status::Multiple};
-            if (count!=8 && count!=length-6+1) return {Status::Length};
-            memcpy(bytes+6,frame+1,length-6);
+            if (frame[0]!=0x20+seq++) return {Status::Multiple};
+            unsigned take=length-received;
+            if(take>7) take=7;
+            if(count!=8 && count!=take+1) return {Status::Length};
+            memcpy(bytes+received,frame+1,take);
+            received+=take;
+            if(received<length) return {};
             memcpy(r.raw,first,19);
             r.raw[19]='|';
             memcpy(r.raw+20,line,n);
             first[0]=0;
         } else if (frame[0]==0x10) {
-            if (count!=8 || frame[1]<8 || frame[1]>sizeof bytes) return {Status::Length};
-            length=frame[1];
+            if (count!=8 || frame[1]<8 || frame[1]>(moduleRead(cmd)?sizeof bytes:diagnostic(cmd)?2+2*DtcList::capacity:13)) return {Status::Length};
+            length=frame[1]; received=6; seq=1;
             memcpy(bytes,frame+2,6);
             memcpy(first,line,19);
             return {};
@@ -53,9 +59,69 @@ struct DirectFrames {
             memcpy(r.raw,line,n);
         }
         if (bytes[0]==0x7f) {
-            if (length!=3 || bytes[1]!=(uds(cmd)?0x22:0x01)) return {Status::WrongId};
+            if (length!=3 || bytes[1]!=(uds(cmd)?0x22:service(cmd))) return {Status::WrongId};
             r.nrc=bytes[2];
             r.status=r.nrc==0x78?Status::Pending:Status::Negative;
+            return r;
+        }
+        if(clearing(cmd))
+            return {length==1 && bytes[0]==0x40+service(cmd)?Status::Ok:Status::WrongId};
+        if(cmd==Cmd::Mil || cmd==Cmd::CheckStopped){
+            bool mil=cmd==Cmd::Mil;
+            if(length!=(mil?6u:4u) || bytes[0]!=0x41 || bytes[1]!=(mil?1:12)) return {Status::WrongId};
+            r.value=mil?bytes[2]:bytes[2]*256+bytes[3]; // raw quarter-RPM for the zero check
+            r.status=Status::Ok;
+            return r;
+        }
+        if(service(cmd)==2){
+            constexpr unsigned ids[]={2,12,5,4};
+            if(length!=(cmd<=Cmd::FreezeRpm?5u:4u) || bytes[0]!=0x42 ||
+               bytes[1]!=ids[index(cmd)-index(Cmd::FreezeCode)] || bytes[2]) return {Status::WrongId};
+            r.value=cmd==Cmd::FreezeCode?bytes[3]*256+bytes[4]:
+                    cmd==Cmd::FreezeRpm?(bytes[3]*256+bytes[4])/4:
+                    cmd==Cmd::FreezeTemp?int(bytes[3])-40:(bytes[3]*100+127)/255;
+            r.status=Status::Ok;
+            return r;
+        }
+        // UDS reportDTCByStatusMask: availability mask, then 3-byte DTC + status.
+        if(moduleRead(cmd)){
+            if(length<3 || (length-3)%4) return {Status::Length};
+            if(bytes[0]!=0x59 || bytes[1]!=2) return {Status::WrongId};
+            // Match only failed, pending or confirmed tests (UDS mask 0x0D).
+            // Some ECUs include untested records even when asked to filter.
+            constexpr unsigned requested=0x0D;
+            if(!(bytes[2]&requested)) return {Status::Range};
+            if(codes){
+                codes->available=bytes[2];
+                codes->count=0;
+                for(unsigned off=3;off<length;off+=4){
+                    const auto* p=bytes+off;
+                    if(!(p[3]&bytes[2]&requested)) continue;
+                    unsigned i=0;
+                    while(i<codes->count && (codes->codes[i]!=p[0]*256+p[1] || codes->subtype[i]!=p[2])) ++i;
+                    if(i==codes->count) ++codes->count;
+                    codes->source[i]=gear?9:8;
+                    codes->codes[i]=uint16_t(p[0]*256+p[1]);
+                    codes->subtype[i]=p[2];
+                    codes->flags[i]|=p[3];
+                }
+            }
+            return {Status::Ok};
+        }
+        if(diagnostic(cmd)){
+            if(bytes[0]!=(0x40+service(cmd))) return {Status::WrongId};
+            if(length<2 || length!=2u+2u*bytes[1]) return {Status::Length};
+            for(unsigned i=0;i<bytes[1];++i){
+                auto code=uint16_t(bytes[2+2*i]*256+bytes[3+2*i]);
+                if(!code) return {Status::Length};
+                if(codes){
+                    unsigned j=0;
+                    while(j<codes->count && codes->codes[j]!=code) ++j;
+                    if(j==codes->count) codes->codes[codes->count++]=code;
+                }
+            }
+
+            r.status=Status::Ok;
             return r;
         }
         unsigned header=3;
@@ -108,7 +174,10 @@ Result decode(Cmd c, const char* line, unsigned size, bool requireHeader) {
         r.status = r.nrc == 0x78 ? Status::Pending : Status::Negative;
         return r;
     }
-    if (uds(c)) {
+    if(c==Cmd::Load){
+        if(n!=3 || p[0]!=0x41 || p[1]!=4) return {Status::WrongId};
+        r.value=(p[2]*100+127)/255;
+    } else if (uds(c)) {
         const auto& d = dids[index(c)-firstDid];
         if (n != 3u + d.bytes) return {Status::Length};
         if (p[0] != 0x62 || (p[1]*256+p[2]) != d.number) return {Status::WrongId};
@@ -147,7 +216,7 @@ Result decode(Cmd c, const char* line, unsigned size, bool requireHeader) {
 }
 } // namespace
 
-Result parse(Cmd cmd, const char* text, bool requireHeader) {
+static Result parseReply(Cmd cmd, const char* text, bool requireHeader,DtcList* codes,int source=-1) {
     if (!text || !*command(cmd)) return {Status::Format};
     Result result;
     bool echo = false;
@@ -169,10 +238,16 @@ Result parse(Cmd cmd, const char* text, bool requireHeader) {
             echo = true;
             continue;
         }
+        if(source>=0){
+            if(!strcmp(line,"SEARCHING...")) continue;
+            if(n>=3 && !strncmp(line,"7E",2) && hexDigit(line[2])>=8){
+                if(hexDigit(line[2])!=source) continue;
+            } else if(line[0]=='7') return {Status::WrongEcu};
+        }
         if (result.status != Status::Waiting && result.status != Status::Pending)
             return {Status::Multiple};
-        if (direct(cmd) && (*frames.first || !strncmp(line,"7E",2))) {
-            result=frames.read(cmd,line,n);
+        if ((moduleRead(cmd) && line[0]=='7') || ((direct(cmd) || diagnostic(cmd)) && (*frames.first || !strncmp(line,"7E",2)))) {
+            result=frames.read(cmd,line,n,codes);
             if (result.status!=Status::Ok && result.status!=Status::Pending &&
                 result.status!=Status::Negative && result.status!=Status::Waiting) return result;
             continue;
@@ -183,11 +258,11 @@ Result parse(Cmd cmd, const char* text, bool requireHeader) {
         else if (!strcmp(line, "?") || !strcmp(line, "UNABLETOCONNECT") ||
                  !strcmp(line, "BUSERROR") || !strcmp(line, "ERROR"))
             result = {Status::AdapterError};
-        else if (local(cmd)) {
+        else if (local(cmd) || (moduleCmd(cmd) && !moduleRead(cmd))) {
             if (strcmp(line, "OK")) return {Status::Format};
             result = {Status::Ok};
         } else {
-            if (direct(cmd)) return {Status::NoHeader};
+            if (moduleRead(cmd) || direct(cmd) || diagnostic(cmd)) return {Status::NoHeader};
             result = decode(cmd, line, n, requireHeader);
             if (result.status != Status::Ok && result.status != Status::Negative &&
                 result.status != Status::Pending && result.status != Status::Range &&
@@ -201,11 +276,41 @@ Result parse(Cmd cmd, const char* text, bool requireHeader) {
         result.raw[length] = 0;
     }
     if (*frames.first) return {Status::Length};
+    if(source>=0 && result.status==Status::Waiting) return {};
     return result.status == Status::Waiting ? Result{Status::Format} : result;
 }
 
+Result parse(Cmd cmd,const char* text,bool requireHeader,DtcList* codes) {
+    if(codes) *codes={};
+    Result result;
+    if(broadcast(cmd)){
+        // Interleaved ISO-TP streams must be assembled separately per responder.
+        for(int id=8;id<=15;++id){
+            DtcList part;
+            auto reply=parseReply(cmd,text,requireHeader,&part,id);
+            if(reply.status==Status::Waiting) continue;
+            result=reply;
+            if(reply.status!=Status::Ok) break;
+            if(!codes) continue;
+            if(codes->count+part.count>DtcList::capacity){ result={Status::Overflow}; break; }
+            for(unsigned j=0;j<part.count;++j){
+                codes->source[codes->count]=id;
+                codes->codes[codes->count++]=part.codes[j];
+            }
+        }
+        if(result.status==Status::Waiting) result={Status::Format};
+    } else result=parseReply(cmd,text,requireHeader,codes);
+    if(codes){
+        if(result.status!=Status::Ok) *codes=DtcList{};
+        codes->status=result.status;
+    }
+    return result;
+}
+
 bool Elm::start(Cmd c, uint32_t now) {
+
     if (busy() || !*command(c)) return false;
+    if(moduleRead(c) || diagnostic(c)) codes={};
     reset();
     active = c;
     sent = now;
@@ -226,14 +331,20 @@ Result Elm::feed(const uint8_t* bytes, size_t count, uint32_t now) {
         uint8_t b = bytes[i];
         if (b == '>') {
             buffer[used] = 0;
-            auto r = parse(active, buffer);
+            auto r = discarded ? Result{Status::Overflow} : parse(active,buffer,true,(diagnostic(active)||moduleRead(active))?&codes:nullptr);
             reset();
             while (++i < count)
                 if (bytes[i] != '\r' && bytes[i] != '\n' && bytes[i] != ' ')
                     return {Status::Multiple};
+            prompt=true;
             return r;
         }
-        if (!b || b > 126 || used == sizeof(buffer)-1) {
+        // Drain an oversized module reply to the prompt, never parse its prefix.
+        if(diagnostic(active) && (discarded || used>=sizeof(buffer)-1)){
+            discarded=true;
+            continue;
+        }
+        if (!b || b > 126 || used >= (diagnostic(active)?sizeof(buffer)-1:256u)) {
             reset();
             return {b && b <= 126 ? Status::Overflow : Status::Format};
         }

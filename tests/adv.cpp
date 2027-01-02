@@ -71,10 +71,10 @@ int main() {
     hit(26);
     CHECK(screen.page==Page::Trials && hit(67).action==Action::None);
     hit(52);
-    CHECK(screen.page==Page::Profile && hit(67).action==Action::ProfileCffb);
+    CHECK(screen.page==Page::Profile && hit(67).action==Action::ProfileDpf);
     auto& m=view.monitor;
     view.link=Link::Connected;
-    m.profile=Profile::Cffb;
+    m.profile=Profile::Dpf;
     m.elmReady=true;
     m.data.set(Metric::Rpm,1234,t);
     m.data.set(Metric::Coolant,95,t);
@@ -145,7 +145,7 @@ int main() {
     screen.open(Page::Main);
     hit(position(2,2));
     CHECK(screen.page==Page::Auto && hit(67).action==Action::None);
-    m.changeProfile(Profile::Cffb);
+    m.changeProfile(Profile::Dpf);
     m.elmReady=true;
     m.data.set(Metric::Rpm,820,t);
     m.data.set(Metric::Coolant,82,t);

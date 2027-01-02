@@ -3,6 +3,7 @@
 #include <esp_ota_ops.h>
 #include <mbedtls/sha256.h>
 #include "screen.h"
+#include "core/report.h"
 #include "guard.h"
 #include "portal_page.h"
 namespace panel {
@@ -67,24 +68,53 @@ static void upload() {
     } else if (u.status==UPLOAD_FILE_ABORTED) abortUpload();
     touched=millis();
 }
+static dpf::ScanReport lastScan;
+static bool haveScan=false;
 static bool logName(const String& name) { return name.length()==16 && logFilename(name.c_str()); }
 static void logs() {
+    web.sendHeader("Cache-Control","no-store");
     if (!allowed()) return reply(403,"Brak dostępu","Access denied");
+    size_t reportSize=0;
+    if(haveScan) lastScan.csv([&](const char* row){reportSize+=strlen(row);});
+    String latest=String("DTC_LAST.csv;")+String(reportSize)+";0\n";
+    if(!card && haveScan) return web.send(200,"text/plain",latest);
     if (!card) return reply(503,"Brak karty SD","No SD card");
     auto dir=SD.open("/");
+    if(!dir && haveScan) return web.send(200,"text/plain",latest);
     if(!dir) return reply(500,"Błąd SD","SD error");
     web.setContentLength(CONTENT_LENGTH_UNKNOWN);
     web.send(200,"text/plain","");
-    while (auto file=dir.openNextFile()) {
-        String name=file.name();
-        if (!file.isDirectory() && logName(name)) web.sendContent(name+"\n");
-        file.close();
+    if(haveScan) web.sendContent(latest);
+    unsigned high=nv->getUInt("logSeq",0);
+    auto listLogs=[high](File& folder,const char* prefix){
+        while(auto entry=folder.openNextFile()){
+            String name=entry.name();
+            if(!entry.isDirectory() && entry.size()>0 && logName(name)){
+                const char* digits=name.c_str()+4;
+                unsigned id=(*prefix && strspn(digits,"0123456789")==8)?strtoul(digits,nullptr,10):0;
+                web.sendContent(String(prefix)+name+";"+String(entry.size())+";"+String(id<=high?id:0)+"\n");
+            }
+            entry.close();
+        }
+    };
+    if(SD.exists(logDir)){
+        auto folder=SD.open(logDir);
+        if(folder && folder.isDirectory()) listLogs(folder,"DPF/");
     }
+    listLogs(dir,"");
     dir.close(); web.sendContent("");
 }
 static void file() {
+    web.sendHeader("Cache-Control","no-store");
     String name=web.arg("name");
-    if (!allowed() || !card || !logName(name)) return reply(403,"Brak pliku","File not found");
+    if(allowed() && haveScan && name=="DTC_LAST.csv"){
+        web.setContentLength(CONTENT_LENGTH_UNKNOWN);
+        web.send(200,"text/csv","");
+        lastScan.csv([](const char* row){web.sendContent(row);});
+        web.sendContent("");
+        return;
+    }
+    if (!allowed() || !card || !logDownload(name.c_str(),name.length())) return reply(403,"Brak pliku","File not found");
     auto f=SD.open("/"+name,FILE_READ);
     if (!f || f.isDirectory()) return reply(404,"Brak pliku","File not found");
     web.streamFile(f,"text/csv"); f.close();
@@ -141,7 +171,9 @@ static bool replaceable(const esp_partition_t* slot) {
 static void begin(ui::Screen& s,dpf::Settings& options,Preferences& prefs) {
     screen=&s; cfg=&options; nv=&prefs; s.open(ui::Page::Wifi);
     
-    card=SD.begin(board::sdCs,SPI,10000000,"/sd",5,false);
+    haveScan=prefs.getBytesLength("lastDtc24")==sizeof lastScan &&
+             prefs.getBytes("lastDtc24",&lastScan,sizeof lastScan)==sizeof lastScan && lastScan.valid();
+    card=SD.begin(board::sdCs,SPI,4000000,"/sd",5,false);
     WiFi.persistent(false);
     WiFi.mode(WIFI_AP);
     snprintf(ssid,sizeof ssid,"DPF-%04X",unsigned((ESP.getEfuseMac()>>32)&65535));
@@ -164,6 +196,7 @@ static void begin(ui::Screen& s,dpf::Settings& options,Preferences& prefs) {
     web.on("/",HTTP_GET,[](){
         if (!hostOK()) return reply(403,"Adres","Invalid address");
         web.sendHeader("X-Frame-Options","DENY");
+        web.sendHeader("Cache-Control","no-store");
         web.send_P(200,"text/html; charset=utf-8",site);
     });
     web.on("/info",HTTP_GET,info);

@@ -81,13 +81,38 @@ int main() {
     auto& m=v.monitor;
     m.elmReady=true;m.streaming=true;
     m.data.set(Metric::Rpm,954,t);m.data.set(Metric::Coolant,73,t);
+    m.profile=Profile::Dpf;
+    screen.open(Page::Menu);
+    tap(100,245); CHECK(screen.page==Page::Faults);
+    capture("fault-start");
+    CHECK(tap(120,248).action==Action::ReadDtc);
+    v.scanning=true;CHECK(tap(120,248).action==Action::None);
+    v.scanning=false;v.scannedAt=t;v.reportId=1;
+    v.faults[0]={Status::Ok,4,{0x2002,0x2453,0x0401,0x1234}};
+    v.faults[0].source[1]=8;
+    v.faults[1].status=Status::NoData;
+    capture("fault-summary");
+    tap(100,77);CHECK(screen.faultTab==0);capture("fault-list");
+    tap(100,136);CHECK(screen.detail==1);capture("fault-info");
+    tap(180,245); CHECK(!screen.confirmation);
+    screen.archived=1;
+    tap(180,245); CHECK(screen.confirmation==1);capture("fault-confirm");
+    CHECK(tap(180,245).action==Action::None && !screen.confirmation);
+    tap(180,245); CHECK(tap(45,245).action==Action::ClearDtc);
+    tap(100,77);tap(120,291);CHECK(screen.index==1);
+    tap(100,100);CHECK(screen.detail==3);capture("fault-unknown");
+    tap(50,245);tap(50,245);tap(100,106);CHECK(screen.faultTab==1);
+    capture("fault-failed");
+    screen.english=true;v.faults[1].status=Status::Ok;capture("fault-empty");
+    screen.english=false;tap(30,290);CHECK(screen.page==Page::Main);
     auto put=[&](Cmd cmd,int n){
         auto& sample=m.trials[slotOf(cmd)];sample.cmd=cmd;sample.result.status=Status::Ok;
         sample.result.value=n;sample.when=t;
     };
     put(Cmd::Inlet,316);put(Cmd::Calc114F,1851);put(Cmd::RegenKm,386);put(Cmd::Post2,0);
-    screen.rows=567;screen.sd="SD OK";screen.lastWrite=t;strcpy(screen.path,"/DPF_01234567.csv");
+    screen.rows=567;screen.sd="SD OK";screen.lastWrite=t;strcpy(screen.path,"/DPF/TRP_01234567.csv");
     CHECK(m.percent(t)==86 && m.alert(t)==Alert::Near);
+    put(Cmd::Oil,89);put(Cmd::Intake,28);put(Cmd::Map,221);put(Cmd::Baro,97);put(Cmd::Load,64);
     put(Cmd::Battery,1410);put(Cmd::DeltaP,14);
     screen.sd="CSV OFF";screen.rows=0;screen.path[0]=0;
     put(Cmd::Calc114F,1978);CHECK(m.percent(t)==92 && m.alert(t)==Alert::Near);
@@ -97,7 +122,7 @@ int main() {
     screen.english=true;capture("en-normal");screen.english=false;
     for(int i=1;i<=6;i++){
         tap(194,124,-128);CHECK(screen.page==(i==6?Page::Main:Page(unsigned(Page::Details)+i-1)));
-        capture(nullptr);
+        capture(screen.page==Page::Engine?"ws-engine27":screen.page==Page::Details?"ws-dpf27":nullptr);
     }
     tap(42,122,110);CHECK(screen.page==Page::Raw);
     tap(172,122,-110);CHECK(screen.page==Page::Main);

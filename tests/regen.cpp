@@ -10,7 +10,7 @@
 using namespace dpf;
 
 static void start(Monitor& m,uint32_t t) {
-    m.changeProfile(Profile::Cffb);
+    m.changeProfile(Profile::Dpf);
     m.elmReady=true;
     m.data.set(Metric::Rpm,820,t);
     m.data.set(Metric::Coolant,73,t);
@@ -246,7 +246,7 @@ int main(int argc,char** argv) {
             unsigned now=strtoul(col[0],nullptr,10), id=strtoul(col[1],nullptr,10);
             if (id!=session || !replay.streaming) {
                 session=id;
-                replay.changeProfile(Profile::Cffb);
+                replay.changeProfile(Profile::Dpf);
                 replay.elmReady=true;
                 replay.streaming=true;
             }

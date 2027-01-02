@@ -1,4 +1,4 @@
-# DPF Monitor v0.18
+# DPF Monitor v0.31
 
 - [main.cpp](main.cpp) starts the Waveshare monitor and handles optional CSV logging.
 - [core](core) schedules queries, decodes responses and tracks regeneration history.

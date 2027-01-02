@@ -69,9 +69,7 @@ void beginTouch() {
     Wire.begin(sda,scl,400000);
     Wire.setTimeOut(10);
     uint8_t id=0;
-    bool ok=registers(0xA7,&id,1);
-    Serial.printf("LCD 240x320, CST816D=%s ID=%02X, flash=%u, PSRAM=%u\n",
-                  ok?"ACK":"?",id,ESP.getFlashChipSize(),ESP.getPsramSize());
+    if(!registers(0xA7,&id,1)) Serial.println("Touch init failed");
 }
 bool touch(Point& pt) {
     uint8_t d[5];

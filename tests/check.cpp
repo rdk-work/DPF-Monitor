@@ -1,5 +1,5 @@
 // Test frames, measurements and monitor states.
-// All frames, measurements, timings and names below are synthetic.
+// Synthetic frames include a replay of status records from a climate module report.
 #include "core/monitor.h"
 #include <cstdio>
 #include <cstdlib>
@@ -12,6 +12,46 @@ static Result send(Elm& e, const char* s, uint32_t t) {
 }
 static void frames() {
     Elm e;
+    DtcList codes;
+    CHECK(parse(Cmd::StoredDtc,"7E8 02 43 00 00 00 00 00 00",true,&codes).status==Status::Ok && !codes.count);
+    // Eleven climate tests with only testNotCompletedSinceLastClear set.
+    const auto climate=Cmd::UdsEngine;
+    CHECK(parse(climate,"7E8 10 2F 59 02 19 D1 11 40\r7E8 21 10 D1 11 60 10 92 81\r"
+                "7E8 22 29 10 92 81 31 10 A0\r7E8 23 00 44 10 A0 00 45 10\r"
+                "7E8 24 A0 00 46 10 90 AA 31\r7E8 25 10 90 AA 01 10 90 9F\r"
+                "7E8 26 22 10 90 9F 21 10",true,&codes).status==Status::Ok);
+    CHECK(!codes.count && codes.available==0x19);
+    CHECK(parse(climate,"7E8 10 0B 59 02 19 90 AA 31\r7E8 21 10 90 9F 22 18",true,&codes).status==Status::Ok);
+    CHECK(codes.count==1 && codes.codes[0]==0x909F && codes.flags[0]==0x18);
+    CHECK(parse(climate,"7E8 07 59 02 FF 90 9F 22 04",true,&codes).status==Status::Ok && codes.count==1);
+    CHECK(parse(Cmd::StoredDtc,"NO DATA",true,&codes).status==Status::NoData);
+    CHECK(parse(Cmd::UdsEngine,"7E8 10 0B 59 02 FF 91 23 12\r7E8 21 09 92 34 00 08",true,&codes).status==Status::Ok);
+    CHECK(codes.count==2 && codes.codes[0]==0x9123 && codes.subtype[0]==0x12 && codes.flags[1]==8);
+    CHECK(parse(Cmd::UdsGear,"7E8 03 59 02 FF",true,&codes).status==Status::WrongEcu);
+    CHECK(parse(Cmd::UdsGear,"7E9 03 59 02 FF",true,&codes).status==Status::Ok && !codes.count);
+    CHECK(parse(Cmd::UdsEngine,"NO DATA",true,&codes).status==Status::NoData);
+    CHECK(parse(Cmd::StoredDtc,"7E8 10 08 43 03 20 02 24 53\r7E9 04 43 01 04 01\r7E8 21 04 01",true,&codes).status==Status::Ok);
+    CHECK(codes.count==4 && codes.source[3]==9 && codes.source[2]==8);
+    CHECK(parse(Cmd::PermanentDtc,"7E8 04 4A 01 20 02",true,&codes).status==Status::Ok && codes.count==1);
+    CHECK(parse(Cmd::StoredDtc,"7E8 06 43 02 20 02 20 02",true,&codes).status==Status::Ok && codes.count==1);
+    CHECK(parse(Cmd::FreezeRpm,"7E8 05 42 0C 00 0F A0").value==1000);
+    CHECK(parse(Cmd::FreezeTemp,"7E8 04 42 05 01 45").status==Status::WrongId);
+    CHECK(parse(Cmd::Load,"7E8 03 41 04 FF").value==100);
+    CHECK(parse(Cmd::ClearGear,"7E9 01 54").status==Status::Ok);
+    CHECK(parse(Cmd::ClearGear,"7E8 01 54").status==Status::WrongEcu);
+    CHECK(parse(Cmd::ClearObd,"7E8 01 44").status==Status::Ok);
+    CHECK(parse(Cmd::UdsEngine,"7E8 10 0B 59 02 FF 91 23 12",true,&codes).status==Status::Length);
+    CHECK(parse(Cmd::PendingDtc,"7E8 03 7F 07 11",true,&codes).status==Status::Negative);
+    CHECK(parse(Cmd::PendingDtc,"7E8 02 43 00",true,&codes).status==Status::WrongId);
+    CHECK(parse(Cmd::StoredDtc,"778 02 43 00",true,&codes).status==Status::WrongEcu);
+    CHECK(parse(Cmd::StoredDtc,"7E8 04 43 02 20 02",true,&codes).status==Status::Length);
+    CHECK(parse(Cmd::StoredDtc,"7E8 10 08 43 03 20 02 24 53",true,&codes).status==Status::Length);
+    CHECK(parse(Cmd::StoredDtc,"7E8 10 08 43 03 20 02 24 53\r7E8 22 04 01",true,&codes).status==Status::Multiple);
+    CHECK(parse(Cmd::StoredDtc,"7E8 10 34 43 19 20 02 24 53",true,&codes).status==Status::Length);
+    CHECK(e.start(Cmd::StoredDtc,1));
+    CHECK(send(e,"03\r7E8 10 0E 43 06 20 02 24 53\r7E8 21 04 01 02 99 C1 23 01",2).status==Status::Waiting);
+    CHECK(send(e,"\r7E8 22 01 00 00 00 00 00 00>",3).status==Status::Ok);
+    CHECK(e.codes.count==6 && e.codes.codes[4]==0xC123 && e.codes.codes[5]==0x0101);
     const char* frame = "22 11 4e\r\n7E8 05 62 11 4E FF 9C 55 55\r\n>";
     for (size_t split=0; split < std::strlen(frame); ++split) {
         CHECK(e.start(Cmd::Meas114E, 99));
@@ -62,6 +102,10 @@ static void frames() {
     char overflow[258];
     std::memset(overflow,'1',257); overflow[257]=0;
     CHECK(send(e,overflow,8001).status == Status::Overflow);
+    CHECK(e.start(Cmd::UdsEngine,8002));
+    CHECK(send(e,overflow,8003).status==Status::Waiting);
+    CHECK(send(e,overflow,8004).status==Status::Waiting);
+    CHECK(send(e,">",8005).status==Status::Overflow && e.receivedPrompt());
     CHECK(e.start(Cmd::Rpm, 8100));
     CHECK(send(e,"7E804410C0FA0>>",8101).status == Status::Multiple);
     CHECK(e.start(Cmd::Rpm, 9000));
@@ -73,21 +117,27 @@ static void guard() {
     const char* permitted[] = {"ATD","ATE0","ATL0","ATS1","ATH1","ATSP6","ATCAF1","ATSH7E0",
         "010C","0105","22114F","222609","22114E","221ABE",
         "2211B2","2210F9","2214F5","221156","22115E","221153","2210FF","221105","221100","221104","22163B","22167D","221AD4",
-        "221AD3","221AC2","2211C1","221AC0","221AC9","221AC8","22115C","221ACD","229D63","2211BE","2210FB","22F40F","22105E","22F40B","22F433","0180","018B"};
+        "221AD3","221AC2","2211C1","221AC0","221AC9","221AC8","22115C","221ACD","229D63","2211BE","2210FB","22F40F","22105E","22F40B","22F433","0104","0180","018B"};
     for (unsigned i=0; i<256; ++i) {
         auto c = static_cast<Cmd>(i);
         if (i<sizeof permitted/sizeof *permitted) CHECK(!std::strcmp(command(c),permitted[i]));
-        else CHECK(!*command(c));
+        else if(moduleCmd(c) || diagnostic(c)){
+            CHECK(allowed(c,Profile::Dpf,false,true,true)==!clearing(c));
+            CHECK(allowed(c,Profile::Basic,false,true,true)==!clearing(c));
+            CHECK(!allowed(c,Profile::Dpf,false,false,true));
+            CHECK(allowed(c,Profile::Dpf,false,true,true,true));
+            if(clearing(c)) CHECK(!strcmp(command(c),service(c)==4?"04":"14FFFFFF"));
+        } else CHECK(!*command(c));
         CHECK(allowed(c,Profile::Basic,true,true) == (i<10));
-        CHECK(allowed(c,Profile::Cffb,true,false) == (i<10));
-        CHECK(allowed(c,Profile::Cffb,true,true) == (i<sizeof permitted/sizeof *permitted));
-        CHECK(allowed(c,Profile::Cffb,false,true) == (i<10 || approved(c)));
+        CHECK(allowed(c,Profile::Dpf,true,false) == (i<10));
+        CHECK(allowed(c,Profile::Dpf,true,true) == (i<sizeof permitted/sizeof *permitted));
+        CHECK(allowed(c,Profile::Dpf,false,true) == (i<10 || approved(c)));
     }
 }
 static void state() {
     Monitor m;
     CHECK(!m.beginVerification(0));
-    m.changeProfile(Profile::Cffb);
+    m.changeProfile(Profile::Dpf);
     CHECK(!m.beginVerification(0));
     uint32_t t=10;
     for (unsigned i=0;i<initCount;++i,t+=200) {

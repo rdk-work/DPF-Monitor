@@ -21,13 +21,15 @@ void notification(NimBLERemoteCharacteristic* from, uint8_t* bytes, size_t lengt
     const auto tag = receiving.load();
     if (!tag || from != channel.load() || !length) return;
     Packet p;
-    if (length <= sizeof p.data) {
+    while(length){
+        const auto n=length>sizeof p.data?sizeof p.data:length;
         p.token = tag;
-        p.size = length;
-        memcpy(p.data, bytes, length);
-        if (xQueueSend(packets, &p, 0) == pdTRUE) return;
+        p.size = n;
+        memcpy(p.data, bytes, n);
+        if (xQueueSend(packets, &p, 0) != pdTRUE){ overrun=true; return; }
+        length-=n;
+        bytes+=n;
     }
-    overrun = true;
 }
 
 struct Peer {
@@ -57,7 +59,84 @@ class Session {
         xQueueOverwrite(views, &view);
         lastPublish = millis();
     }
+    Cmd scanCmd=Cmd::None;
+    uint32_t reportSerial=0;
+    unsigned step=0, target=0;
+    bool authorized=false;
+    static constexpr Cmd sequence[]={
+        Cmd::Mil, Cmd::Functional, Cmd::StoredDtc, Cmd::PendingDtc, Cmd::PermanentDtc,
+        Cmd::EngineTx, Cmd::FreezeCode, Cmd::FreezeRpm, Cmd::FreezeTemp, Cmd::FreezeLoad,
+        Cmd::UdsEngine, Cmd::GearTx, Cmd::UdsGear, Cmd::EngineTx
+    };
+    void resetScan(){
+        authorized=false;
+        view.scanning=false;
+        view.clearResult=view.failure=Status::Waiting;
+        view.reportId=view.scannedAt=0;
+        scanCmd=Cmd::None;
+        for(auto& list:view.faults) list={};
+        for(auto& frame:view.snapshot) frame={};
+    }
+    void beginScan(Status cleared=Status::Waiting){
+        resetScan();
+        view.clearResult=cleared;
+        view.scanning=true;
+        step=0;
+        scanCmd=sequence[step];
+    }
+    void finishScan(){
+        authorized=false;
+        view.scanning=false;
+        scanCmd=Cmd::None;
+        view.reportId=++reportSerial;
+        view.scannedAt=millis();
+        publish();
+    }
+    void interruptScan(Status reason){
+        if(!view.scanning) return;
+        view.failure=reason;
+        finishScan();
+    }
     void record(Cmd cmd, Result result) {
+        if(moduleCmd(cmd) || diagnostic(cmd)){
+            if(!view.scanning || scanCmd!=cmd) return;
+            if(cmd==Cmd::CheckStopped){
+                if(result.status!=Status::Ok || result.value!=0){
+                    view.clearResult=result.status==Status::Ok?Status::Range:result.status;
+                    finishScan();
+                } else {
+                    authorized=true;
+                    scanCmd=target%2?Cmd::GearTx:Cmd::EngineTx;
+                }
+                return;
+            }
+            if(authorized){
+                if(clearing(cmd)){
+                    authorized=false;
+                    view.clearResult=result.status;
+                    scanCmd=Cmd::EngineTx;
+                } else scanCmd=target==0?Cmd::ClearObd:target==1?Cmd::ClearObdGear:target==2?Cmd::ClearEngine:Cmd::ClearGear;
+                return;
+            }
+            if(step==sizeof(sequence)/sizeof(*sequence)){
+                beginScan(view.clearResult); // restored 7E0 after clear
+                return;
+            }
+            if(broadcast(cmd) || moduleRead(cmd)){
+                auto& list=view.faults[broadcast(cmd)?index(cmd)-index(Cmd::StoredDtc):cmd==Cmd::UdsEngine?3:4];
+                list=result.status==Status::Ok?elm.codes:DtcList{};
+                list.status=result.status;
+                list.nrc=result.nrc;
+            } else if(cmd>=Cmd::Mil && cmd<=Cmd::FreezeLoad){
+                view.snapshot[index(cmd)-index(Cmd::Mil)]=result;
+            }
+            ++step;
+            if(cmd==Cmd::FreezeCode && (result.status!=Status::Ok || !result.value)) step+=3;
+            if(step==sizeof(sequence)/sizeof(*sequence)) finishScan();
+            else scanCmd=sequence[step];
+            publish();
+            return;
+        }
         const auto now = millis();
         bool changed=false;
         if(loggingOn && (direct(cmd) || (cmd>=Cmd::RegenRaw && cmd<=Cmd::RegenStats))){
@@ -67,24 +146,19 @@ class Session {
         monitor.accept(cmd, result, now);
         if (autoWanted && !monitor.checking() && monitor.obdReady(now))
             monitor.startStream(now);
-        if(loggingOn){
+        if(loggingOn && monitor.streaming && !local(cmd)){
             char decoded[64];
             outcome(decoded, sizeof decoded, Entry{cmd,result,now});
-            const char* mode = !uds(cmd) ? "OBD/ELM" : (approved(cmd) ? "LIVE" : "PROBA");
-            Serial.printf("%lu;%s;%s;%s;%s;%s;%s\n", static_cast<unsigned long>(now),
-                profileName(monitor.profile),command(cmd),result.raw,decoded,description(result.status),mode);
-            if (monitor.streaming && !local(cmd)) {
-                CsvLine line{};
-                line.changed=changed;
-                int n=snprintf(line.text,sizeof line.text,"%lu;%lu;CFFB;%s;%s;%s;%s;TEST;%s;%lu;%d;%s\n",
-                    static_cast<unsigned long>(now),static_cast<unsigned long>(monitor.batchStart),
-                    command(cmd),result.raw,decoded,description(result.status),
-                    monitor.heat(now)==Heat::Hot?"TEMP_HIGH":
-                        (monitor.validTrial(Cmd::Inlet,now)?"TEMP_LOW":"NA"),
-                    static_cast<unsigned long>(monitor.temp.active?now-monitor.temp.start:0),
-                    monitor.temp.peak,alertName(monitor.alert(now)));
-                if (n<0 || size_t(n)>=sizeof line.text || xQueueSend(csv,&line,0)!=pdTRUE) ++lost;
-            }
+            CsvLine line{};
+            line.changed=changed;
+            int n=snprintf(line.text,sizeof line.text,"%lu;%lu;%s;%s;%s;%s;%s;TEST;%s;%lu;%d;%s\n",
+                static_cast<unsigned long>(now),static_cast<unsigned long>(monitor.batchStart),
+                fastBoot?"DPF":profileName(monitor.profile),command(cmd),result.raw,decoded,description(result.status),
+                monitor.heat(now)==Heat::Hot?"TEMP_HIGH":
+                    (monitor.validTrial(Cmd::Inlet,now)?"TEMP_LOW":"NA"),
+                static_cast<unsigned long>(monitor.temp.active?now-monitor.temp.start:0),
+                monitor.temp.peak,alertName(monitor.alert(now)));
+            if (n<0 || size_t(n)>=sizeof line.text || xQueueSend(csv,&line,0)!=pdTRUE) ++lost;
         }
         if (monitor.elmReady && result.status == Status::Ok && !saved.same(selected)) {
             if (storage && prefs.putBytes("peer",&selected,sizeof selected)==sizeof selected)
@@ -94,6 +168,8 @@ class Session {
         if (monitor.obdReady(now)) backoff = 1000;
     }
     void close() {
+        interruptScan(Status::Link);
+        if(!view.reportId) resetScan();
         receiving = 0;
         channel = nullptr;
         writer = nullptr;
@@ -136,6 +212,8 @@ class Session {
             retry(Link::NoGatt);
             return;
         }
+        // Do not show codes from a previous connection as live readings.
+        resetScan();
         view.link = Link::Connected;
         publish();
     }
@@ -179,6 +257,7 @@ class Session {
         } else retry();
     }
     void handle(Event e) {
+        if(view.scanning) return;
         if (monitor.demo && e.action != Action::Live) return;
         switch (e.action) {
         case Action::Select:
@@ -190,7 +269,7 @@ class Session {
         case Action::Scan:
             close();
             autoWanted=automatic;
-            monitor.changeProfile(automatic?Profile::Cffb:Profile::Basic);
+            monitor.changeProfile(automatic?Profile::Dpf:Profile::Basic);
             if (storage) prefs.remove("peer");
             saved = Peer{};
             view.saved = false;
@@ -199,14 +278,14 @@ class Session {
             view.link = Link::Searching;
             break;
         case Action::ProfileObd:
-        case Action::ProfileCffb:
-            autoWanted=automatic && e.action==Action::ProfileCffb;
-            monitor.changeProfile(e.action == Action::ProfileCffb ? Profile::Cffb : Profile::Basic);
+        case Action::ProfileDpf:
+            autoWanted=automatic && e.action==Action::ProfileDpf;
+            monitor.changeProfile(e.action == Action::ProfileDpf ? Profile::Dpf : Profile::Basic);
             retry();
             break;
         case Action::Verify: monitor.beginVerification(millis()); break;
         case Action::Stream:
-            if (automatic && monitor.profile==Profile::Cffb) autoWanted=true;
+            if (automatic && monitor.profile==Profile::Dpf) autoWanted=true;
             if (!elm.busy() || !probe(elm.current())) monitor.startStream(millis());
             break;
         case Action::Batch: monitor.beginVerification(millis(),true); break;
@@ -224,9 +303,22 @@ class Session {
             demoTime = millis();
             view.link = Link::Demo;
             break;
+        case Action::ReadDtc:
+            if(view.link==Link::Connected && monitor.elmReady && !monitor.paused) beginScan();
+            break;
+        case Action::ClearDtc:
+            if(view.link==Link::Connected && monitor.obdReady(millis()) &&
+               view.reportId==e.generation && clearable(view,e.selection)){
+                target=e.selection;
+                view.scanning=true;
+                view.reportId=0;
+                step=sizeof(sequence)/sizeof(*sequence);
+                scanCmd=Cmd::CheckStopped;
+            }
+            break;
         case Action::Live:
             monitor.simulation(false);
-            if (automatic) { monitor.changeProfile(Profile::Cffb); autoWanted=true; }
+            if (automatic) { monitor.changeProfile(Profile::Dpf); autoWanted=true; }
             view.link = Link::Searching;
             retryAt = millis();
             break;
@@ -236,7 +328,8 @@ class Session {
     }
     void pump() {
         if (!isUp()) {
-            if (elm.busy()) record(elm.current(), {Status::Link});
+            interruptScan(Status::Link);
+            if (elm.busy() && !moduleCmd(elm.current())) record(elm.current(), {Status::Link});
             retry();
             return;
         }
@@ -250,19 +343,26 @@ class Session {
             }
             if (r.status == Status::Waiting) return;
             receiving = 0;
-            record(cmd,r);
+            // An unsupported service with a complete prompt must not abort the scan.
+            if(diagnostic(cmd) && elm.receivedPrompt() && r.status!=Status::Pending){
+                record(cmd,r);
+                return;
+            }
             // Never reuse a possibly desynchronised channel after a lost prompt.
-            if ((local(cmd) && r.status != Status::Ok) || r.status == Status::Overflow ||
+            if (((local(cmd) || (moduleCmd(cmd) && !moduleRead(cmd))) && r.status != Status::Ok) || r.status == Status::Overflow ||
                 r.status == Status::Timeout || r.status == Status::Format ||
                 r.status == Status::Multiple || r.status == Status::Pending) {
+                interruptScan(r.status);
+                if(!moduleCmd(cmd) && !diagnostic(cmd)) record(cmd,r);
                 retry();
                 return;
             }
+            record(cmd,r);
         }
         uint32_t now = millis();
         monitor.focus=focus.load();
-        Cmd cmd = monitor.next(now);
-        if (!allowed(cmd,monitor.profile,monitor.checking(),monitor.obdReady(now))) return;
+        Cmd cmd = view.scanning ? scanCmd : monitor.next(now);
+        if (!allowed(cmd,monitor.profile,monitor.checking(),view.scanning?monitor.elmReady:monitor.obdReady(now),view.scanning,authorized)) return;
         if (!writer || !elm.start(cmd,now)) return;
         char line[16];
         auto length = snprintf(line,sizeof line,"%s\r",command(cmd));
@@ -270,7 +370,8 @@ class Session {
         if (!++token) ++token;
         receiving = token;
         if (!writer->writeValue(reinterpret_cast<const uint8_t*>(line),length,writer->canWrite())) {
-            record(cmd,{Status::Link});
+            interruptScan(Status::Link);
+            if(!moduleCmd(cmd)) record(cmd,{Status::Link});
             retry();
         }
     }
@@ -279,7 +380,7 @@ public:
         monitor.settings=bootSettings;
         monitor.fast=fastBoot;
         autoWanted=automatic;
-        if (automatic) monitor.changeProfile(Profile::Cffb);
+        if (automatic) monitor.changeProfile(Profile::Dpf);
         storage = prefs.begin("dpf01",false);
         if (storage && prefs.getBytesLength("peer")==sizeof saved) {
             view.saved = prefs.getBytes("peer",&saved,sizeof saved)==sizeof saved;
@@ -287,7 +388,6 @@ public:
         NimBLEDevice::init("");
         client = NimBLEDevice::createClient();
         if (client) client->setConnectTimeout(5);
-        if(loggingOn) Serial.println("ms;profil;zapytanie;odpowiedz;dekodowanie;status;tryb");
         while (true) {
             Event event;
             if (xQueueReceive(actions,&event,0)==pdTRUE) handle(event);
@@ -312,19 +412,19 @@ void worker(void*) {
     session.run();
 }
 } // namespace
-bool readCsv(CsvLine& line) { return xQueueReceive(csv,&line,0)==pdTRUE; }
+bool readCsv(CsvLine& line) { return csv && xQueueReceive(csv,&line,0)==pdTRUE; }
 unsigned lostCsv() { return lost.load(); }
 void setFocus(Focus f){focus=f;}
-void startBle(bool automaticCffb, Settings settings,bool quick,bool logging) {
+void startBle(bool automaticDpf, Settings settings,bool quick,bool logging) {
     loggingOn=logging;
     fastBoot=quick;
     if (settings.valid()) bootSettings=settings;
-    automatic=automaticCffb;
-    csv=xQueueCreate(32,sizeof(CsvLine));
+    automatic=automaticDpf;
+    csv=logging ? xQueueCreate(32,sizeof(CsvLine)) : nullptr;
     actions = xQueueCreate(8,sizeof(Event));
     views = xQueueCreate(1,sizeof(View));
-    packets = xQueueCreate(16,sizeof(Packet));
-    if (!csv || !actions || !views || !packets || xTaskCreate(worker,"dpf-ble",10240,nullptr,2,nullptr) != pdPASS)
+    packets = xQueueCreate(32,sizeof(Packet));
+    if ((logging && !csv) || !actions || !views || !packets || xTaskCreate(worker,"dpf-ble",10240,nullptr,2,nullptr) != pdPASS)
         abort();
 }
 bool readView(View& view) { return xQueueReceive(views,&view,0) == pdTRUE; }

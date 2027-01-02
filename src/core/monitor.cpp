@@ -141,7 +141,7 @@ void Monitor::demoSample(bool burning, uint32_t now) {
     data.regen.update(true, burning ? Signal::Running : Signal::Finished, now);
 }
 bool Monitor::beginVerification(uint32_t now, bool extended) {
-    if (checking() || paused || profile != Profile::Cffb || !obdReady(now)) return false;
+    if (checking() || paused || profile != Profile::Dpf || !obdReady(now)) return false;
     for (auto& trial : trials) trial = Entry{};
     extendedBatch = extended;
     batchStart = now;
@@ -178,6 +178,7 @@ Cmd Monitor::priorityNext(uint32_t now) {
     for(unsigned i=initCount;i<index(Cmd::None);++i) {
         Cmd c=Cmd(i);
         if(c==Cmd::Rpm && logs[0].cmd==c) continue;
+        if(c==Cmd::Load && focus!=Focus::Engine) continue;
         if(c==Cmd::Calc2609 || c==Cmd::Meas1ABE) continue;
         if(probe(c)){
             unsigned j=slotOf(c);
@@ -195,7 +196,7 @@ Cmd Monitor::priorityNext(uint32_t now) {
         else if(c==Cmd::Outlet) period=1300;
         else if(c==Cmd::Calc114F || c==Cmd::Meas114E || direct(c)) period=2000;
         else if(c>=Cmd::Cyl1 && c<=Cmd::Cyl4) period=focus==Focus::Inject?950:7000;
-        else if(c>=Cmd::Oil && c<=Cmd::Baro) period=focus==Focus::Engine?1800:8000;
+        else if(c>=Cmd::Oil && c<=Cmd::Load) period=focus==Focus::Engine?1800:8000;
         else if(c==Cmd::OilAsh) period=60000;
         else if(c==Cmd::RegenKm || c==Cmd::RegenTime) period=9000;
         unsigned score=unsigned(uint64_t(age(c))*1000/period);
@@ -264,7 +265,7 @@ Cmd Monitor::next(uint32_t now) {
         constexpr Cmd sequence[] = {Cmd::Rpm, Cmd::Coolant, approvedCalculated, approvedMeasured};
         do {
             c = sequence[cycle++ % 4];
-        } while (c == Cmd::None || (uds(c) && (profile != Profile::Cffb || !obdReady(now)
+        } while (c == Cmd::None || (uds(c) && (profile != Profile::Dpf || !obdReady(now)
                   || (blocked & (1ULL << (index(c)-firstDid))))));
     }
     if (!allowed(c, profile, checking(), obdReady(now))) return Cmd::None;
@@ -337,7 +338,7 @@ void Monitor::accept(Cmd c, const Result& r, uint32_t now) {
             if (trialStep == (extendedBatch ? batchSize : legacySize)) cancelVerification();
         }
         if (!streaming && !success) blocked |= 1ULL << i;
-        if (success && profile == Profile::Cffb && approved(c) && obdReady(now))
+        if (success && profile == Profile::Dpf && approved(c) && obdReady(now))
             data.set(dids[i].metric, r.value, now);
     } else if (success && elmReady) {
         data.set(c == Cmd::Rpm ? Metric::Rpm : Metric::Coolant, r.value, now);

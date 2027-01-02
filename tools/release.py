@@ -32,11 +32,11 @@ def release(source, target, env):
     folder.mkdir(exist_ok=True)
     hashes = []
     for kind, address, data in [("app", offset, app.read_bytes()), ("full", 0, merged)]:
-        path = folder / f"dpf-0.18-waveshare-s3-2-{kind}-0x{address:X}.bin"
+        path = folder / f"dpf-0.31-waveshare-s3-2-{kind}-0x{address:X}.bin"
         path.write_bytes(data)
         hashes.append(hashlib.sha256(data).hexdigest() + "  " + path.name)
-    (folder / "SHA256SUMS-0.18.txt").write_text("\n".join(hashes) + "\n", encoding="ascii")
-    (folder / "layout-0.18.txt").write_text("\n".join(layout) + "\n", encoding="ascii")
+    (folder / "SHA256SUMS-0.31.txt").write_text("\n".join(hashes) + "\n", encoding="ascii")
+    (folder / "layout-0.31.txt").write_text("\n".join(layout) + "\n", encoding="ascii")
     print("\n".join(layout))
 
 

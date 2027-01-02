@@ -244,7 +244,7 @@ struct Canvas {
         if (trials && (!row || rawPage)) {
             summary(m,rawPage,now);
             if (m.verifying) bottom("Odczyt...     Back: przerwij");
-            else if (m.profile!=Profile::Cffb) bottom("P: wybierz profil CFFB");
+            else if (m.profile!=Profile::Dpf) bottom("P: wybierz profil CFFB");
             else if (rawPage) bottom("Spacja: dalej     T: wyniki");
             else if (!m.obdReady(now)) bottom("Brak OBD     Spacja: RAW");
             else bottom("Enter: start   Spacja: RAW   /: DID");
@@ -266,7 +266,7 @@ struct Canvas {
         } else print(6,58,"—",muted,regular);
         if (!trials) bottom(", /: wpis     Back: wróć");
         else if (m.verifying) bottom("Odczyt...     Back: przerwij");
-        else if (m.profile!=Profile::Cffb) bottom("P: wybierz profil CFFB");
+        else if (m.profile!=Profile::Dpf) bottom("P: wybierz profil CFFB");
         else if (!m.obdReady(now)) bottom("Czekam na OBD     I: stan");
         else bottom(", /: DID    T: wyniki");
     }
@@ -316,7 +316,7 @@ Event Screen::press(char k,const View& v,uint32_t now) {
         }
         if (k==13) {
             if (m.streaming) return {Action::Cancel};
-            if (m.profile==Profile::Cffb && m.obdReady(now) && !m.verifying) return {Action::Stream};
+            if (m.profile==Profile::Dpf && m.obdReady(now) && !m.verifying) return {Action::Stream};
             return {};
         }
     }
@@ -341,9 +341,9 @@ Event Screen::press(char k,const View& v,uint32_t now) {
         case Page::Forget: open(Page::Adapters); return {Action::Scan};
         case Page::Profile:
             open(Page::Info);
-            return {m.profile==Profile::Cffb?Action::ProfileObd:Action::ProfileCffb};
+            return {m.profile==Profile::Dpf?Action::ProfileObd:Action::ProfileDpf};
         case Page::Trials:
-            if (!rawPage && !row && m.profile==Profile::Cffb && m.obdReady(now) && !m.verifying) {
+            if (!rawPage && !row && m.profile==Profile::Dpf && m.obdReady(now) && !m.verifying) {
                 row=0;
                 return {Action::Batch};
             }
@@ -592,7 +592,7 @@ void Screen::draw(uint16_t* pixels,const View& v,uint32_t now) {
         else if (m.paused) c.bottom("Pauza ECU    R: wznów");
         else if (!m.streaming && v.link!=Link::Connected) c.bottom(linkText(v.link));
         else if (m.streaming) c.bottom(m.obdReady(now)?(page==Page::Auto?"M Silnik  H Log  K Stat  F WiFi":"Enter: stop    Spacja: dalej"):"Brak OBD     Enter: stop");
-        else if (m.profile!=Profile::Cffb) c.bottom("P: wybierz CFFB");
+        else if (m.profile!=Profile::Dpf) c.bottom("P: wybierz CFFB");
         else if (!m.obdReady(now)) c.bottom(m.paused?"R: wznów":"Czekam na OBD     I: stan");
         else c.bottom("Postój!   Enter: start AUTO");
         break;
